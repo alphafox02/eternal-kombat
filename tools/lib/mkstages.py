@@ -22,9 +22,11 @@ that entry jumps here first):
   - the bosses' arenas (modes $11, $12) stay;
   - two EC fighters: EC's choice, except an MK stage (the Pit: an MK fighter's slot's home, from
     the Duel's RANDOM background) - then EC's own random stage (the Tournament's list);
-  - an MK fighter on either side: one of MK's six at random (never the last one again), except
-    a Duel whose BACKGROUND SETTING names a stage (that stage) or is PLAYER 2 with an EC player 2
-    (his home), and Reptile's secret Contest match (the Pit, as MK's). The game is told by the
+  - an MK fighter against an EC one: in the Contest, the EC opponent's home (his Overkill and Sudden
+    Death on the MK fighter); in a Duel or the Tournament, half the fights on the stage EC chose, half on
+    one of MK's six; two MK fighters: one of MK's six at random
+    (never the last one again). Except a Duel whose BACKGROUND SETTING names a stage (that stage) or
+    is PLAYER 2 with an EC player 2 (his home), and Reptile's secret Contest match (the Pit, as MK's). The game is told by the
     fight start that called (its return address in $143C).
 """
 import json, os
@@ -648,20 +650,41 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
     a.w(0xD040, 0x3630, 0x0000)                           # add.w d0,d0 ; move.w (a0,d0.w),d3
     a.bccw(0x60, 'out')
     a.label('mk')
-    a.w(0x0CAE); a.l(DUEL_RET); a.w(0x143C)               # cmpi.l #duel,$143C(a6)   a Duel:
+    a.w(0x0C6E, DUEL_RET & 0xFFFF, 0x143E)              # cmpi.w #duel,$143E(a6)   a Duel: (the address's low
+                                                          #  word: the three fight starts' differ)
     a.bcc(0x66, 'notduel')
     a.w(0x102E, 0x1CFC)                                   # move.b $1CFC(a6),d0   BACKGROUND SETTING
-    a.bcc(0x67, 'mkrand')                                 # beq.s mkrand          RANDOM
+    a.bcc(0x67, 'mix')                                    # beq.s mix             RANDOM
     a.w(0x0C00, 14)                                       # cmpi.b #14,d0
     a.bccw(0x6D, 'out')                                   # blt.w out             a stage by name
     a.w(0x0802, 1)                                        # btst #1,d2            PLAYER 2: his home,
     a.bccw(0x67, 'out')                                   # beq.w out             unless he's MK's
     a.bcc(0x60, 'mkrand')
     a.label('notduel')
-    a.w(0x0CAE); a.l(CONTEST_RET); a.w(0x143C)            # cmpi.l #contest,$143C(a6)   the Contest:
-    a.bcc(0x66, 'mkrand')
+    a.w(0x0C6E, CONTEST_RET & 0xFFFF, 0x143E)           # cmpi.w #contest,$143E(a6)   the Contest:
+    a.bcc(0x66, 'mix')
     a.w(0x0C6E, reptile_slot, 0x142A)                     # cmpi.w #slot,$142A(a6) Reptile's match:
     a.bccw(0x67, 'out')                                   # beq.w out             the Pit (MK's)
+    # the Contest: an EC opponent on his home stage (EC's choice: his Overkill and Sudden Death), an MK one
+    # on MK's. (With the coin here, an MK stage after EC stages hung loading, against Riptide - 3 ladders of 3)
+    a.w(0x0C42, 3)                                        # cmpi.w #3,d2         both MK's
+    a.bcc(0x67, 'mkrand')
+    a.bcc(0x60, 'ecpick')
+    # an MK fighter against an EC one: half the fights on the stage EC chose (the Contest: the EC
+    # opponent's home, with its Overkill and Sudden Death; a random Duel, the Tournament: EC's random
+    # stage), half on one of MK's. Two MK fighters: MK's.
+    a.label('mix')
+    a.w(0x0C42, 3)                                        # cmpi.w #3,d2         both MK's
+    a.bcc(0x67, 'mkrand')
+    a.w(0x7200, 0x7401)                                   # moveq #0,d1 ; moveq #1,d2
+    a.jsr(0x6C68)                                         # random 0..1 -> d0
+    a.w(0x4A40)                                           # tst.w d0
+    a.bcc(0x66, 'mkrand')                                 # 1: MK's
+    a.label('ecpick')
+    a.w(0x0C43, MODE)                                     # cmpi.w #$16,d3       EC's choice, if it's an EC
+    a.bcc(0x67, 'mkrand')                                 #  stage (not the MK stages' own mode ...
+    a.w(0x0C43, pit_mode)                                 # cmpi.w #pit,d3        ... nor the Pit)
+    a.bcc(0x66, 'out')
     a.label('mkrand')
     a.w(0x7200, 0x7400 | (len(STAGES) - 1))               # moveq #0,d1 ; moveq #5,d2
     a.jsr(0x6C68)

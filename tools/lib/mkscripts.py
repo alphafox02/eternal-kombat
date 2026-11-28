@@ -80,6 +80,15 @@ KNOCKDOWN_REACTION = 0x3F             #  staggered. Hit data: high byte the dama
                                       #  reaction (EC: $06 the stagger; $3F, the sweep's: knocked back and down -
                                       #  $1C staggered 34 frames first, $40/$41 only a hit)
 HIT_TICKS = 2                 # the strike step lasts at least this (MK's roundhouse shows full reach 2 frames)
+# Damage (the hit data's high byte; its reaction byte stays Blade's): MK CD's own, in its shape - measured
+# on Scorpion vs Sub-Zero (of MK's 119 health: punches 8, kicks 18, roundhouse 24, sweep 15, uppercut 29,
+# crouching kicks 6) - at about half, in EC's 104: MK's full damage would be twice EC's fighters' (MK
+# fights are short), Blade's left MK's ~20% behind them (MK's moves are slower). Measured after (each
+# fighter's basic attacks on an idle opponent, docs/notes 2026-11.md: balance): about the same damage a
+# second for both casts.
+MK_DAMAGE = {'btn_a': 4, 'btn_x': 4, 'close_punch': 4, 'headbutt': 4,      # low / high punch
+             'btn_c': 8, 'btn_z': 8, 'close_knee': 8,                        # low / high kick
+             'roundhouse': 10, 'sweep': 6, 'uppercut': 12, 'crouch_c': 3}
 # MK's standing and close punches grunt at the press where EC's whoosh (measured, tools/capture/mkmovesounds.py:
 # btn_a / btn_x MALEJUMP at frame 2 and nothing else; kicks and the uppercut whoosh - legswipe; jump
 # attacks only the jump's own MALEJUMP). EC takes an attack's swing sound from the record its hit data's
@@ -254,6 +263,8 @@ def build(co, mk_dir='mk_moves'):
                 hd = hit[10:12]
                 if action in KNOCKDOWN_ACTIONS:       # MK's roundhouse knocks down (KNOCKDOWN_REACTION)
                     hd = hd[:1] + bytes([KNOCKDOWN_REACTION])
+                if action in MK_DAMAGE:               # MK's damage, in MK's shape
+                    hd = bytes([MK_DAMAGE[action]]) + hd[1:]
                 if mid in GRUNT_MOVES:                # MK's punch grunt (GRUNT_RECORDS)
                     assert hd[1] in GRUNT_RECORDS, (hex(mid), hd.hex())
                     hd = hd[:1] + bytes([GRUNT_RECORDS[hd[1]][mk_dir in GRUNT_FEMALE]])

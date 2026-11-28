@@ -36,15 +36,22 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
   cannonball, square wave, energy rings, leg grab), done with MK's inputs.
 - FINISH HIM / FINISH HER with MK's music, announcer and dazed sway, and every MK fighter's
   fatality, on Eternal Champions' fighters and MK's alike.
-- Eternal Champions' Vendettas and stage Overkills work on MK fighters too (their death art redrawn
-  from MK's), on Eternal Champions' stages.
+- Eternal Champions' Vendettas and stage Overkills and Sudden Deaths work on MK fighters too (their
+  death art redrawn from MK's), on Eternal Champions' stages: every stage's, on every MK fighter.
 - MK CD's six stages, each with its MK music: the Courtyard (its monks swaying), the Palace Gates
   (its torches burning), the Warrior Shrine, the Pit (with the fall to the spikes), the Throne Room
   and Goro's Lair (the eyes blinking in the dark). On all six MK's announcer says FIGHT!; on five
-  of them MK's FIGHT! and FINISH HIM / FINISH HER zoom in as in MK. A fight with an MK fighter
-  in it is on one of them at random, never the same one twice running; two Eternal Champions
-  fighters fight on Eternal Champions' stages as before. In a Duel, BACKGROUND SETTING can still
-  name an Eternal Champions stage for anyone (PLAYER 2: player 2's home).
+  of them MK's FIGHT! and FINISH HIM / FINISH HER zoom in as in MK. Which stage: in the Contest an
+  MK fighter meets each Eternal Champions opponent on that opponent's home stage (with its stage
+  finishers) and MK opponents on MK's six; in a Duel or the Tournament, an MK fighter against an
+  Eternal Champions one fights half the time on one of MK's six (at random, never the same one twice
+  running) and half the time on the stage Eternal Champions picks. Two MK fighters fight on MK's
+  stages, two Eternal Champions fighters on Eternal Champions' as before. In a Duel, BACKGROUND SETTING can still name any stage for anyone (PLAYER 2:
+  player 2's home).
+- The two casts are matched: an MK fighter's punches and kicks do MK's damage in MK's proportions
+  (an uppercut three punches' worth), scaled so both casts deal about the same damage a second; and
+  the computer playing an MK fighter throws his projectile about as often as MK's computer does
+  (Scorpion's spear and Reptile's specials as before).
 - The one-player mode (the Contest) for every MK fighter, through Eternal Champions' bosses to his
   MK ending, with **Shang Tsung** (MK's boss, taking his opponent's form) on the way and **Reptile**
   hidden as in MK; both become selectable once you've won it.
@@ -272,8 +279,8 @@ still reading the CD restores into a hung drive.
 
 The built disc is a standard multi-track BIN/CUE: burn `Eternal Kombat.cue` to a CD-R in
 disc-at-once mode (most CD-burning software reads the cue directly), or load the folder on an optical
-drive emulator. So far it has been played in emulators only (Genesis Plus GX; PicoDrive and ares for
-the 32X build): reports from real hardware are welcome.
+drive emulator. It plays on a real Sega CD (a burned CD-R); the 32X build has been tried in emulators
+only (PicoDrive, ares): reports from a real 32X are welcome.
 
 ## Known issues
 
@@ -294,9 +301,8 @@ the 32X build): reports from real hardware are welcome.
 - **A menu screen left alone** (Controller Setup, Access Info: the ones that don't hand over to the
   intro video after 5 minutes) for about 6 minutes plays on from the menu music into MK's fight cues
   (FINISH HIM's music, the announcer). The title and main menu don't.
-- **Tested in emulators only** (Genesis Plus GX; PicoDrive and ares for the 32X build), not yet on a
-  real Sega CD or 32X.
-- **The app** is new: tried on one Windows PC and on Linux so far. Windows warns about it the first time
+- **The 32X build** is tested in emulators only (PicoDrive, ares), not on a real 32X.
+- **The app** is new: played on one Windows PC and on Linux so far. Windows warns about it the first time
   (it isn't signed), and some antivirus programs flag apps packaged this way by mistake. There's no
   macOS version; the source builds there in principle, untested. Play's first download is large (about
   400 MB: libretro packs RetroArch's cores together).

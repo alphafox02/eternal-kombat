@@ -61,6 +61,11 @@ def main():
         if at > 0:                                     # (a disc without the pick: --stage alone does it)
             c.poke_prg(at, mode.to_bytes(2, 'big') * len(keys)
                        + bytes([mkstages.PACKED.index(k) if k in mkstages.PACKED else 0]) * len(keys))
+            # an MK fighter against an EC one: the pick's coin (EC's stage or MK's) always says MK's
+            coin = bytes.fromhex('72007401' '4eb900006c68' '4a40' '66')
+            k2 = c.prg_ram().find(coin, 0x6000, 0x14000)
+            if k2 > 0:
+                c.poke_prg(k2 + len(coin) - 1, b'\x60')   # bne.s -> bra.s
     if a.unlock:
         mask = int.from_bytes(c.prg_ram()[0x31CC8:0x31CCC], 'big')
         for fid in a.unlock:

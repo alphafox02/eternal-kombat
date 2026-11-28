@@ -341,7 +341,9 @@ def r_ai(a, keep=None):
     picking Blade's $33 hung the game.) The same routine in every MK block: the
     first block found answers, whoever the CPU plays. Uses d0."""
     table = [(SCORPION_ID_FIXED, sorted(KEEP))] + [(fid, sorted({m for *_, m in mv}))
-                                                  for fid, mv in sorted(GENERIC_MOVES.items()) if fid != SCORPION_ID_FIXED]
+                                                  for fid, mv in sorted(GENERIC_MOVES.items())
+                                                  if fid not in (SCORPION_ID_FIXED, SHANG_ID)]
+    # (not Shang: he takes his own branch below, ai_ns, and never reaches the table)
     # Shang Tsung (MK's CPU Shang: stands at range, throws skull volleys, backs off from a
     # jump-in; tools/lib/mkshangref.py): no jump or crouch; while his opponent is in the air he
     # backs away and doesn't throw; on the ground no away (EC's block: MK gave him none)
@@ -441,7 +443,19 @@ def r_ai(a, keep=None):
     a.bcc(0x67, 'ai_d')
     a.bcc(0x60, 'ai_f')
     a.label('ai_z')
-    a.w(0x7000)                          # moveq #0,d0         (none)
+    # one of Blade's specials he hasn't got: his projectile ($34 - every MK fighter's). His AI is his
+    # EC host's, choosing the host's specials: all were dropped, so a CPU MK fighter threw his
+    # projectile 0-1 times in 90 s (EC fighters: 8-20 specials); the move table below still decides
+    # Not Scorpion or Reptile (ids 22 and 26: the only MK ids from 22 on). Reptile's AI - the Eternal
+    # Champion's second form's - chooses specials often, his own list has them: MK's rate, ~4.5 projectiles a
+    # minute (29 in 2 minutes with this). Scorpion's spear, thrown that often, met an old fault: a CPU Scorpion's
+    # pull dazed Johnny Cage into a broken daze (no frame, 512 px down) whose end hung the game (docs/notes).
+    a.w(0x7000)                          # moveq #0,d0
+    assert SCORPION_ID_FIXED == 22 and REPTILE_ID == 26 and all(sp.host_id < 22 for sp in __import__('patches').MK_SPECS
+                                                                 if sp.host_id not in (22, 26))
+    a.w(0x0C69, SCORPION_ID_FIXED, 0x004C)   # cmpi.w #22,$4C(a1)
+    a.bcc(0x64, 'ai_d')                  # bhs: Scorpion or Reptile
+    a.w(0x7000 | SPEAR_MOVE)             # moveq #$34,d0
     a.label('ai_d')
     # a special he has no move for (no entry in his move table) is none: the Contest's
     # Dark Champion, after Shang (no fighter 26 between: his AI isn't his own), chose
@@ -519,9 +533,13 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     a.w(0x317C, 0x0001, CLOCK_TIME)      # move.w #1,$A4(a0)   its next tick is time-up: EC gives the round
     a.label(f'{pfx}fx')                      # (and so the match) to the one with health left
     # (re)start the daze whenever he's back to neutral: EC parks his move
-    # task during a hit reaction and restores its own resume address after
+    # task during a hit reaction and restores its own resume address after.
+    # Not once the round is over ($AB7 set): EC's round end waits for him, and a daze begun after
+    # it (Xavier at 1 health grabbed Kano as the clock ran out, then was dazed) held the game for good
     a.w(0x4A69, 0x00BE)                  # tst.w $BE(a1)
-    a.bccw(0x66, f'{pfx}nf')
+    a.bcc(0x66, f'{pfx}nf')
+    a.w(0x4A2E, 0x0AB7)                  # tst.b $AB7(a6)      (0 all through a round's fight)
+    a.bcc(0x66, f'{pfx}nf')
     a.w(0x2069, 0x0088)                  # movea.l $88(a1),a0
     a.w(0x2050)                          # movea.l (a0),a0     move task -> EC's dizzy
     a.w(0x217C); a.l(DIZZY_CODE); a.w(0x0004)
@@ -529,7 +547,7 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     a.w(0x4269, 0x0118)                  # clr.w $118(a1)      no pending reaction
     a.w(0x42A9, 0x00C6)                  # clr.l $C6(a1)       no knock-back
     a.w(0x4A6A, 0x003A)                  # tst.w 58(a2)
-    a.bccw(0x67, f'{pfx}nf')
+    a.bcc(0x67, f'{pfx}nf')
     a.w(0x426A, 0x003A)                  # clr.w 58(a2)
     a.w(0x48E7, 0x7FFE)                  # movem.l d1-d7/a0-a6,-(sp)
     a.w(0x363C, voice_m)            # move.w #voice,d3    'FINISH HIM' ...

@@ -7,9 +7,11 @@ at $6000, the fight's set-up in RAM (a6 = $30000: the players' slots $1428/$142A
 address its fight start leaves in $143C -, the Duel's BACKGROUND SETTING $1CFC) and EC's random routine
 ($6C68) answering from a list. Cases:
 the bosses' arenas stay; two EC fighters keep EC's stage, but an MK stage (the Pit, the packed
-mode) becomes EC's own random one; an MK fighter on either side gets one of MK's six (each of the
-six reachable, never the last one twice), except a Duel whose BACKGROUND SETTING names a stage
-or is PLAYER 2 with an EC player 2, and Reptile's Contest match (the Pit).
+mode) becomes EC's own random one; an MK fighter against an EC one: in the Contest EC's choice (the
+EC opponent's home); in a Duel or the Tournament a coin (the first random) - EC's choice or, as two
+MK fighters always, one of MK's six (each of the six reachable, never the last one twice); EC's
+choice on the Pit or the MK stages' mode: MK's. Except a Duel whose BACKGROUND SETTING names a
+stage or is PLAYER 2 with an EC player 2, and Reptile's Contest match (the Pit).
 
     stagepickcheck.py [--disc CUE]
 """
@@ -103,22 +105,33 @@ def main():
              p.run(st, SHADOW, LARCEN, DUEL, randoms=(k * 5,)), ec_list[k * 5], ranges=[(0, len(ec_list) - 1)])
     for i, key in enumerate(keys):                          # every MK stage reachable
         mode, var = want_mk(key)
-        case(f'Contest, MK (Scorpion) vs EC, random {i} -> {key}',
-             p.run(0x19, mk['scorpion'], SHADOW, CONTEST, randoms=(i,)), mode, var, ranges=[(0, 5)])
-    case('Contest, EC vs MK (Sonya)', p.run(0x1F, SHADOW, mk['sonya'], CONTEST, randoms=(1,)), *want_mk('gates'))
+        case(f'Duel RANDOM, MK (Scorpion) vs EC, coin MK, random {i} -> {key}',
+             p.run(0x19, mk['scorpion'], SHADOW, DUEL, randoms=(1, i)), mode, var, ranges=[(0, 1), (0, 5)])
+    case("Contest, MK vs EC: the EC opponent's home, no coin", p.run(0x19, mk['scorpion'], SHADOW, CONTEST,
+                                                                     randoms=(0,)), 0x19, ranges=[])
+    case("Contest, EC vs MK (Sonya): his home, the Pit: MK's", p.run(PIT, SHADOW, mk['sonya'], CONTEST,
+                                                                    randoms=(1,)), *want_mk('gates'), ranges=[(0, 5)])
+    case("Contest, MK vs EC, EC chose the MK stages' mode: MK's", p.run(MODE, mk['kano'], SHADOW, CONTEST,
+                                                                       randoms=(4,)), *want_mk('throne'))
+    case("Duel RANDOM, MK vs EC, coin EC but EC chose the Pit: MK's", p.run(PIT, SHADOW, mk['sonya'], DUEL,
+                                                                           randoms=(0, 1)), *want_mk('gates'),
+         ranges=[(0, 1), (0, 5)])
     case('Contest, MK vs MK', p.run(0x1F, mk['kano'], mk['raiden'], CONTEST, randoms=(4,)), *want_mk('throne'))
-    case('never the last one twice: last 2, randoms 2 then 5', p.run(0x19, mk['scorpion'], SHADOW, CONTEST,
-                                                                     randoms=(2, 5), last=2), *want_mk('lair'),
-         ranges=[(0, 5), (0, 5)])
-    got = p.run(0x19, mk['scorpion'], SHADOW, CONTEST, randoms=(4,))
+    case('never the last one twice: last 2, randoms 2 then 5', p.run(0x19, mk['scorpion'], SHADOW, DUEL,
+                                                                     randoms=(1, 2, 5), last=2), *want_mk('lair'),
+         ranges=[(0, 1), (0, 5), (0, 5)])
+    got = p.run(0x19, mk['scorpion'], SHADOW, DUEL, randoms=(1, 4))
     case('the pick is remembered as the last', got, *want_mk('throne'))
     if got[2] != 4:
         bad.append('last not kept')
     case("Contest, Reptile's match: the Pit", p.run(PIT, mk['scorpion'], mk['reptile'], CONTEST, randoms=(0,)), PIT,
          ranges=[])
-    case('Contest, Shang Tsung (boss slot) as player 2 outside his arena', p.run(0x19, SHADOW, mk['shang'], CONTEST,
-                                                                             randoms=(5,)), *want_mk('lair'))
-    case('Duel RANDOM, MK vs EC', p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0, randoms=(0,)), *want_mk('courtyard'))
+    case('Contest, Shang Tsung (boss slot) as player 2 outside his arena (his home: the Pit)',
+         p.run(PIT, SHADOW, mk['shang'], CONTEST, randoms=(5,)), *want_mk('lair'))
+    case('Duel RANDOM, MK vs EC, coin MK', p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0, randoms=(1, 0)),
+         *want_mk('courtyard'))
+    case("Duel RANDOM, MK vs EC, coin EC: EC's random stage", p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0,
+                                                                    randoms=(0,)), 0x1A, ranges=[(0, 1)])
     case('Duel, a stage by name (Shadow\'s), MK vs EC', p.run(0x19, mk['johnny'], SHADOW, DUEL, setting=1, randoms=(0,)),
          0x19, ranges=[])
     case('Duel, a stage by name, MK vs MK', p.run(0x1C, mk['johnny'], mk['kano'], DUEL, setting=10, randoms=(0,)),
@@ -127,7 +140,9 @@ def main():
          0x19, ranges=[])
     case('Duel PLAYER 2, an MK player 2: MK\'s', p.run(PIT, SHADOW, mk['kano'], DUEL, setting=14, randoms=(2,)),
          *want_mk('shrine'))
-    case('Tournament, MK vs EC', p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(3,)), PIT)
+    case('Tournament, MK vs EC, coin MK', p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(1, 3)), PIT)
+    case("Tournament, MK vs EC, coin EC: EC's stage", p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(0,)),
+         0x1B, ranges=[(0, 1)])
     case('Tournament, EC vs EC', p.run(0x1B, SHADOW, LARCEN, TOURNAMENT, randoms=(3,)), 0x1B, ranges=[])
     print('stage pick:', 'FAILED (' + ', '.join(bad) + ')' if bad else 'ok')
     sys.exit(1 if bad else 0)
