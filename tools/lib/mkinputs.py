@@ -92,6 +92,12 @@ STAGGER = 0x1B
 DIZZY = 0x1F                  # EC's dizzy move
 VENDETTA_MOVE = 0x3C          # EC's Vendetta move id (every fighter's type $24 entry)
 DIZZY_CODE = 0x17C9A          # its start in PLYR.CO (bsr; start anim; move.w #$1F,$BE(a5) ...)
+ANIM_LOOP = 0x15E             # a fighter's animation loop count (PLYR.CO $182B4: a frame flagged to loop goes back
+                              # to $15A while it's non-zero); EC's own dizzy entry ($1C024) sets it, DIZZY_CODE doesn't
+# STALE_LOOP: an MK fighter's jump (our jump drive) lands with EC's jump loop still counted (100), and
+# DIZZY_CODE's animation then looped back into the jump's script: no frame, 512 px down, and the daze's
+# end hung the game (a spear on Johnny any time after he'd jumped; first seen with a CPU Scorpion). Each
+# daze we start clears it first.
 SHEET_SHIFT = 0x45            # Scorpion's art sheets $40-$43 live at $85-$88 (patches.renumber_sheets)
 
 
@@ -228,6 +234,12 @@ class Asm:
     def jsr(self, addr):
         self.w(0x4EB9)
         self.l(addr)
+
+    def jsrw(self, addr):
+        """jsr (addr).w: 2 bytes less than jsr, for the engine's calls below $8000 (sign-extended,
+        the same address): room in the fullest blocks."""
+        assert 0 <= addr < 0x8000, hex(addr)
+        self.w(0x4EB8, addr)
 
     def build(self):
         for at, name, base in getattr(self, 'fixd', []):
@@ -447,15 +459,14 @@ def r_ai(a, keep=None):
     # one of Blade's specials he hasn't got: his projectile ($34 - every MK fighter's). His AI is his
     # EC host's, choosing the host's specials: all were dropped, so a CPU MK fighter threw his
     # projectile 0-1 times in 90 s (EC fighters: 8-20 specials); the move table below still decides
-    # Not Scorpion or Reptile (ids 22 and 26: the only MK ids from 22 on). Reptile's AI - the Eternal
-    # Champion's second form's - chooses specials often, his own list has them: MK's rate, ~4.5 projectiles a
-    # minute (29 in 2 minutes with this). Scorpion's spear, thrown that often, met an old fault: a CPU Scorpion's
-    # pull dazed Johnny Cage into a broken daze (no frame, 512 px down) whose end hung the game (docs/notes).
+    # Not Reptile (id 26: the only MK id from 23 on). Reptile's AI - the Eternal Champion's second
+    # form's - chooses specials often, his own list has them: MK's rate, ~4.5 projectiles a minute (29 in
+    # 2 minutes with this). (Scorpion was left out too until his spear's daze was fixed: thrown that often,
+    # it met a fighter who'd jumped earlier - STALE_LOOP.)
     a.w(0x7000)                          # moveq #0,d0
-    assert SCORPION_ID_FIXED == 22 and REPTILE_ID == 26 and all(sp.host_id < 22 for sp in __import__('patches').MK_SPECS
-                                                                 if sp.host_id not in (22, 26))
-    a.w(0x0C69, SCORPION_ID_FIXED, 0x004C)   # cmpi.w #22,$4C(a1)
-    a.bcc(0x64, 'ai_d')                  # bhs: Scorpion or Reptile
+    assert REPTILE_ID == 26 and all(sp.host_id < 23 for sp in __import__('patches').MK_SPECS if sp.host_id != 26)
+    a.w(0x0C69, REPTILE_ID, 0x004C)      # cmpi.w #26,$4C(a1)
+    a.bcc(0x64, 'ai_d')                  # bhs: Reptile
     a.w(0x7000 | SPEAR_MOVE)             # moveq #$34,d0
     a.label('ai_d')
     # a special he has no move for (no entry in his move table) is none: the Contest's
@@ -530,6 +541,15 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     a.bcc(0x67, f'{pfx}fx')
     a.w(0x536A, 0x003C)                  # subq.w #1,60(a2)
     a.bcc(0x66, f'{pfx}fx')
+    # ... only with the winner free (his move 0): EC's time-up come in the middle of a throw held the round's
+    # end for good (Xavier on 1, FINISH HIM, grabbed Liu Kang; he gave out with Liu Kang still thrown: the
+    # clock stopped at 0, the round never ended - gate 2026-11-28). Not yet: again next call.
+    a.w(0x2069, 0x008C)                  # movea.l $8C(a1),a0  the winner
+    a.w(0x4A68, 0x00BE)                  # tst.w $BE(a0)
+    a.bcc(0x67, f'{pfx}fz')
+    a.w(0x526A, 0x003C)                  # addq.w #1,60(a2)
+    a.bcc(0x60, f'{pfx}fx')
+    a.label(f'{pfx}fz')
     a.w(0x206E, CLOCK_OBJ)               # movea.l $15CA(a6),a0  the round clock's object
     a.w(0x317C, 0x0001, CLOCK_TIME)      # move.w #1,$A4(a0)   its next tick is time-up: EC gives the round
     a.label(f'{pfx}fx')                      # (and so the match) to the one with health left
@@ -537,6 +557,8 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     # task during a hit reaction and restores its own resume address after.
     # Not once the round is over ($AB7 set): EC's round end waits for him, and a daze begun after
     # it (Xavier at 1 health grabbed Kano as the clock ran out, then was dazed) held the game for good
+    # ($AB7 is EC's dizzy flags - bit 0 player 1, bit 1 player 2, set by its dizzy routine's start,
+    # PLYR.CO $16F96 - not the round's end: set, he's dazed already.)
     a.w(0x4A69, 0x00BE)                  # tst.w $BE(a1)
     a.bcc(0x66, f'{pfx}nf')
     a.w(0x4A2E, 0x0AB7)                  # tst.b $AB7(a6)      (0 all through a round's fight)
@@ -545,6 +567,7 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     a.w(0x2050)                          # movea.l (a0),a0     move task -> EC's dizzy
     a.w(0x217C); a.l(DIZZY_CODE); a.w(0x0004)
     a.w(0x4268, 0x0008)                  # clr.w 8(a0)
+    a.w(0x4269, ANIM_LOOP)               # clr.w $15E(a1)      (a stale loop: STALE_LOOP)
     a.w(0x4269, 0x0118)                  # clr.w $118(a1)      no pending reaction
     a.w(0x42A9, 0x00C6)                  # clr.l $C6(a1)       no knock-back
     a.w(0x4A6A, 0x003A)                  # tst.w 58(a2)
@@ -561,7 +584,7 @@ def emit_finish_daze(a, pfx, voice_m, voice_f):
     a.pcrel(0x41FA, 'f_time')            # lea f_time(pc),a0   MK: the round music gives way to
     a.bccw(0x61, 'f_music')              # bsr.w f_music       the fatality track (2 s of silence first)
     a.w(0x3003)                          # move.w d3,d0
-    a.jsr(0x6D58)
+    a.jsrw(0x6D58)                       # (room for clearing ANIM_LOOP above)
     a.w(0x4CDF, 0x7FFE)                  # movem.l (sp)+,d1-d7/a0-a6
     # a hit after the grace is an ordinary KO, the fatality the other way out;
     # left alone he gives out after FINISH_CALLS (the round clock runs out)
@@ -1298,7 +1321,7 @@ def r_drag(a):
     a.w(0x2549, 92)                      # move.l a1,92(a2)
     a.w(0x48E7, 0xFFFE)                  # movem.l d0-d7/a0-a6,-(sp)
     a.w(0x303C, VOICE_ID)                # move.w #GETOHERE,d0  (MK: as he yanks)
-    a.jsr(0x6D58)
+    a.jsrw(0x6D58)
     a.w(0x4CDF, 0x7FFF)                  # movem.l (sp)+,d0-d7/a0-a6
     a.label('d_said')
     a.w(0x3368, 0x00B6, 0x00B6)          # move.w $B6(a0),$B6(a1)  dragged along the floor
@@ -1324,6 +1347,7 @@ def r_drag(a):
     a.w(0x2050)                          # movea.l (a0),a0      move task
     a.w(0x217C); a.l(DIZZY_CODE); a.w(0x0004)   # move.l #dizzy,4(a0)
     a.w(0x4268, 0x0008)                  # clr.w 8(a0)
+    a.w(0x4269, ANIM_LOOP)               # clr.w $15E(a1)      (a stale loop: STALE_LOOP)
     a.w(0x2549, 0x0008)                  # move.l a1,8(a2)     dazed fighter
     a.w(0x357C, DAZE_CALLS, 0x000C)      # move.w #calls,12(a2)
     a.label('d_out')
@@ -2139,7 +2163,7 @@ def r_fatal(a):
     # a parked task: do nothing, every frame
     a.label('park')
     a.w(0x7001)                          # moveq #1,d0
-    a.jsr(0x68D6)
+    a.jsrw(0x68D6)
     a.bcc(0x60, 'park')
     # one timeline call (a1 = Scorpion)
     a.label('f_step')
@@ -2235,13 +2259,13 @@ def r_fatal(a):
     # BLA.VC: round-end type $1CD4 = 3 (finisher), and after a pause on the
     # bones, $AB7 bits 0+1 make SUB.BIN's fight runner ($BDDA) leave the round.
     a.label('f_kill')
-    a.jsr(0x6D28)
+    a.jsrw(0x6D28)
     a.w(0x266D, 0x008C)                  # movea.l $8C(a5),a3
     a.w(0x08EB, 0x0007, 0x0082)          # bset #7,$82(a3)     victim stays drawn
     a.w(0x3D7C, 0x0003, 0x1CD4)          # move.w #3,$1CD4(a6) round won by a finisher
     for _ in range(1 + GK_HOLD):         # (held while MK's announcer speaks, as the others)
         a.w(0x7000 | FAT_PAUSE)          # moveq #pause,d0
-        a.jsr(0x68D6)                    # sleep
+        a.jsrw(0x68D6)                   # sleep
     a.w(0x08EE, 0x0000, 0x0AB7)          # bset #0,$AB7(a6)
     a.w(0x08EE, 0x0001, 0x0AB7)          # bset #1,$AB7(a6)    round over
     a.bccw(0x60, 'park')
@@ -4043,6 +4067,11 @@ def emit_freeze(a):
     a.w(0x0440, HIT_FIRST)               # subi.w #$1A,d0
     a.w(0x0C40, HIT_LAST - HIT_FIRST)
     a.bccw(0x63, 'fz_col')               # bls: hit out of it (EC's reaction has him)
+    # ... or any reaction past the daze's $1F: a slide's launch ($3E), a throw ($37). Re-parked there, a
+    # frozen fighter slid into was frozen again in the air and never landed, the slide waiting on its hit:
+    # both held for good (a CPU Sub-Zero, gate 2026-11-28). (0, EC's stun clock standing him up, is parked.)
+    a.w(0x0C40, DIZZY - HIT_FIRST)       # cmpi.w #$1F-$1A,d0
+    a.bccw(0x6E, 'fz_col')               # bgt (signed: 0 is -$1A here)
     a.label('fz_gr')
     # EC's own end of the reaction he was in (its stun clock) tries to stand
     # him up: kept parked
@@ -5576,7 +5605,7 @@ def emit_kiss(a, F):
     a.pcrel(0x43FA, 'gk_hdesc')          # lea desc(pc),a1
     a.w(0x303C, PJ_TYPE)                 # move.w #type,d0
     a.w(0x7600)                          # moveq #0,d3
-    a.jsr(0x6BBA)
+    a.jsrw(0x6BBA)
     a.bccw(0x65, 'gq_none')              # bcs: no object free
     a.pcrel(0x43FA, 'gq_obj')            # lea gq_obj(pc),a1
     a.w(0x2288)                          # move.l a0,(a1)      the object
@@ -5953,19 +5982,19 @@ def emit_gfatal(a):
     a.w(0x214B, 0x0004); a.w(0x4268, 0x0008)
     a.w(0x4E75)
     a.label('gk_kill')                   # his move task: EC's finisher ending (as f_kill)
-    a.jsr(0x6D28)
+    a.jsrw(0x6D28)
     a.w(0x266D, 0x008C)
     a.w(0x08EB, 0x0007, 0x0082)          # she stays drawn
     a.w(0x3D7C, 0x0003, 0x1CD4)          # a finisher won the round
     for _ in range(1 + GK_HOLD):         # (the scene held while MK's announcer speaks: its
         a.w(0x7000 | FAT_PAUSE)          #  '<NAME> WINS' comes ~9 s into the fatality music, in
-        a.jsr(0x68D6)                    #  mkfatalsound's recording; the round's end stops the CD)
+        a.jsrw(0x68D6)                   #  mkfatalsound's recording; the round's end stops the CD)
     a.w(0x08EE, 0x0000, 0x0AB7)
     a.w(0x08EE, 0x0001, 0x0AB7)          # round over
     a.bccw(0x60, 'gk_park')
     a.label('gk_park')
     a.w(0x7001)
-    a.jsr(0x68D6)
+    a.jsrw(0x68D6)
     a.bcc(0x60, 'gk_park')
     a.label('gk_hold')
     for _ in range(3):                   # (two stepper tasks may each take a step)
@@ -6021,7 +6050,7 @@ def emit_gfatal(a):
     a.w(0x223C); a.l(0x81800)            # move.l #$81800,d1
     a.label('gl_p2')
     a.w(0x2D41, 0x9190)                  # move.l d1,-$6E70(a6)  load there
-    a.jsr(0x6C26)                        # EC's file load (CD read, chunks registered)
+    a.jsrw(0x6C26)                       # EC's file load (CD read, chunks registered)
     a.w(0x42AE, 0x9190)                  # clr.l -$6E70(a6)
     a.w(0x321F)                          # move.w (sp)+,d1
     a.w(0x41EE, 0x8CB4)                  # lea -$734C(a6),a0
@@ -6162,7 +6191,7 @@ def emit_gfatal(a):
         a.pcrel(0x43FA, 'gk_hdesc')      # lea desc(pc),a1
         a.w(0x303C, PJ_TYPE)             # move.w #type,d0
         a.w(0x7600)                      # moveq #0,d3
-        a.jsr(0x6BBA)
+        a.jsrw(0x6BBA)
         a.bccw(0x65, 'gl_none')          # bcs: no object free
         a.pcrel(0x43FA, 'gk_z')          # lea gk_z(pc),a1
         a.w(0x2348, 0x0002)              # move.l a0,2(a1)     the object
@@ -6241,7 +6270,7 @@ def emit_gfatal(a):
     a.pcrel(0x43FA, 'gk_hdesc')          # lea desc(pc),a1
     a.w(0x303C, PJ_TYPE)                 # move.w #type,d0
     a.w(0x7600)                          # moveq #0,d3
-    a.jsr(0x6BBA)
+    a.jsrw(0x6BBA)
     a.bccw(0x65, 'gh_none')              # bcs: no object free
     a.pcrel(0x43FA, 'gk_z')              # lea gk_z(pc),a1
     a.w(0x2348, 0x0002)                  # move.l a0,2(a1)     the head
@@ -6632,7 +6661,7 @@ def r_generic(a, scripts, fwd, back, hit, throw, sounds={}, leg=None, kick=None)
             a.bcc(0x66, f'g_sn{k}')
             a.w(0x48E7, 0x7FFE)          # movem.l d1-d7/a0-a6,-(sp)
             a.w(0x303C, sid)             # move.w #id,d0
-            a.jsr(0x6D58)
+            a.jsrw(0x6D58)               # (2 bytes less than .l: room in Raiden's and Sonya's blocks)
             a.w(0x4CDF, 0x7FFE)          # movem.l (sp)+,d1-d7/a0-a6
             a.label(f'g_sn{k}')
         a.bccw(0x60, 'g_snd')
@@ -7211,6 +7240,7 @@ def emit_reptile_spear(a):
     a.label('rs_near')                   # yanked in: dazed (his move task resumes in EC's dizzy)
     a.w(0x217C); a.l(DIZZY_CODE); a.w(0x0004)   # move.l #dizzy,4(a0)
     a.w(0x4268, 0x0008)                  # clr.w 8(a0)
+    a.w(0x426B, ANIM_LOOP)               # clr.w $15E(a3)      (a stale loop: STALE_LOOP)
     a.w(0x254B, 0x0004)                  # move.l a3,4(a2)
     a.w(0x357C, DAZE_CALLS, 0x0008)      # move.w #calls,8(a2)
     a.label('rs_out')

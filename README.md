@@ -50,8 +50,8 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
   player 2's home).
 - The two casts are matched: an MK fighter's punches and kicks do MK's damage in MK's proportions
   (an uppercut three punches' worth), scaled so both casts deal about the same damage a second; and
-  the computer playing an MK fighter throws his projectile about as often as MK's computer does
-  (Scorpion's spear and Reptile's specials as before).
+  the computer playing an MK fighter throws his projectile (Scorpion his spear) about as often as
+  MK's computer does (Reptile's specials as before).
 - The one-player mode (the Contest) for every MK fighter, through Eternal Champions' bosses to his
   MK ending, with **Shang Tsung** (MK's boss, taking his opponent's form) on the way and **Reptile**
   hidden as in MK; both become selectable once you've won it.

@@ -129,7 +129,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `finishmusiccheck.py` | An unfinished FINISH HIM must not run into the fatality music. |
 | `flykickcheck.py` | Liu Kang's flying kick (forward, forward + HK), both sides: travelling within 6 frames of HK and kicking within 10, flying at MK's 7.5 px a frame, and on contact floating back in the kick and landing, as MK's. |
 | `gruntcheck.py` | MK's grunts: an MK fighter grunts once as he leaves the floor on a jump; punches, kicks and EC fighters don't. |
-| `icecheck.py` | Sub-Zero's ice blast freezes, and a blocked one doesn't (as on MK CD). |
+| `icecheck.py` | Sub-Zero's ice blast freezes, and a blocked one doesn't (as on MK CD); a frozen fighter slid into (in the open and cornered) is knocked out of the freeze for good, and the fight goes on. |
 | `jumpcheck.py` | MK's jumps (patches.mk_jump_height, mkinputs.jump_up_launch): straight up as long in the air as MK's, forward / back at EC's gravity and MK's height, a jump kick lands with the jump. |
 | `kanoballcheck.py` | Kano's cannonball on MK CD's full circle (toward, down, away, up; Block held or not), not on three of the taps or another order; his knife only with Block held; both sides; the CPU's Kano never runs the recogniser. |
 | `kanoheadcheck.py` | Check Kano's close punches in a real duel on either player side. |

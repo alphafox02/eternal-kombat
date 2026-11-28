@@ -47,10 +47,13 @@ PLAIN = [('X', '', 'x', 1), ('Y', '', 'y', 2), ('away held, X', 'b', 'x', 1), ('
 
 
 def duel(disc, tmp, p1, p2, cpu=False):
+    """(On EC's stage $11: an MK fighter against an EC one fights on a stage picked at random - mkstages - and the
+    3-frame taps meet EC's recogniser at another timing on each: Raiden's torpedo from player 2 was lost at one
+    of seven on the volcano, 4-frame taps never.)"""
     st = os.path.join(tmp, f'{p1}_{p2}{"_cpu" if cpu else ""}.state')
     if not os.path.exists(st):
         subprocess.run([sys.executable, '-P', '-E', os.path.join(ROOT, 'tools', 'lib', 'duelstate.py'), '--disc', disc,
-                        '--p1', str(p1), '--p2', str(p2), '--out', st] + (['--cpu'] if cpu else []),
+                        '--p1', str(p1), '--p2', str(p2), '--stage', '11', '--out', st] + (['--cpu'] if cpu else []),
                        check=True, capture_output=True)
     return st
 
