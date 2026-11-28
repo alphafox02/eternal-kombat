@@ -1,28 +1,29 @@
 # SPDX-License-Identifier: MIT
 """MK CD's CD audio on the Eternal Kombat disc, from the player's MK disc.
 
-tools/build.py runs it before the patches: MK's Mortal Monday menu music, FINISH HIM, fatality and
-losing cues, the Pit fall's soundtrack and the Pit announcer are appended to EC's last track, and MK's
-Pit music replaces the Senator's stage track; patches.fatality_music then points the game at the cues
-by disc time."""
+tools/build.py runs it before the patches: MK's Mortal Monday menu music is appended to EC's menu
+track (19), MK's Pit music replaces the Senator's stage track, MK's stage tracks follow EC's (20-22),
+and FINISH HIM, the fatality and losing cues, the Pit fall's soundtrack and the Pit announcer make the
+last track (23); patches.fatality_music then points the game at the cues by disc time."""
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inputs import ROOT
 
-# MK's fatality music (MK CD track 13) is appended to EC's last track (19,
-# the menu music), after a second of silence. (Tried and dropped then: a 20th
-# track - fights seemed to freeze, which a cold-booted test later disproved:
-# STAGE_TRACKS below - and the pregap of track 2: emulators play pregaps as silence.) The fatality starts
-# it by disc time (BIOS MSCPLAYT): patches.fatality_music. (A menu left running can play on into
-# them: MENU_SONG_TRACK below.)
+# MK's fatality music (MK CD track 13) and the other cues (mk_jingle) are the disc's last track
+# (JINGLE_TRACK), each after a second of silence. They were appended to EC's menu track (19) at
+# first, as a 20th track seemed to freeze fights (a cold-booted test later disproved it:
+# STAGE_TRACKS below), but EC repeats that track in the menus and a menu left running played on into
+# them (MENU_SONG_TRACK below). (Also tried and dropped: the pregap of track 2 - emulators play
+# pregaps as silence.) The fatality starts them by disc time (BIOS MSCPLAYT): patches.fatality_music.
 MK_FATAL_TRACK = 13
 # MK CD's CD-audio cues (measured: docs/notes/2026-11.md): track 9 at FINISH HIM,
 # track 13 from the fatality, then track 10 (the losing music) 6.2 s into 13's file
 MK_FINISH_TRACK = 9
 MK_LOSE_TRACK = 10
 FATAL_TO_LOSE = 4.2           # s of track 13 (from INDEX 01: the 2 s pregap is skipped, as MK plays) before track 10
-JINGLE_TRACK = 19
+JINGLE_TRACK = 23            # after STAGE_TRACKS
+JINGLE_PREGAP = 150          # sectors (2 s) of silence at its file's start (INDEX 01 00:02:00, as every track)
 JINGLE_GAP = 75               # sectors (1 s) of silence before each part
 # ... but 30 s after FINISH HIM's part 0: the CD plays on past a part's end, and a FINISH HIM left
 # unfinished ran into part 1, the fatality music with its flame and scream, over EC's fade to the stats
@@ -32,15 +33,15 @@ FINISH_TAIL = 30 * 75
 
 
 # The menus' music (EC track 19, which EC plays with the BIOS's repeat, MSCPLAYR) is followed by MK
-# CD's Mortal Monday music (its track 20: MK's intro video plays it from the ARENA logo), then the
-# cues above. Repeating, the CD would play on past EC's song into them (left on the title, it played
-# random MK announcer lines). The title and main menu hand over to EC's intro video at 5:00,
-# inside MK's song; a menu screen with no such timeout (Controller Setup) left ~5:40 still reaches
-# the cues (a restart at the song's end needs code in SUB.BIN, which is full: docs/notes/2026-11.md,
-# 2026-11-23).
+# CD's Mortal Monday music (its track 20: MK's intro video plays it from the ARENA logo), and the
+# track ends there: repeated, EC's song comes round again (~5:40 a turn). The title and main menu
+# hand over to EC's intro video at 5:00, inside MK's song; a menu screen with no such timeout
+# (Controller Setup, Access Info) plays the two songs in turn. (When the cues followed them on this
+# track, left ~5:40 it played on into them: FINISH HIM's music, the announcer.)
+MENU_TRACK = 19
 MENU_SONG_TRACK = 20
 MENU_SONG_GAP = 75            # sectors (1 s) of silence between EC's song and MK's
-MENU_TAIL = 3 * 75            # sectors of silence after MK's song, before the cues
+MENU_TAIL = 3 * 75            # sectors of silence after MK's song, before EC's again
 
 
 def menu_song(mk_cue):
@@ -212,24 +213,41 @@ def add_stage_music(cue, mk_cue):
         shutil.copyfile(mk[m].file, ec[e].file)
 
 
-def add_mk_jingle(cue, mk_cue):
-    """Append MK's menu song (menu_song, between silences) and the mk_jingle parts (each after
-    jingle_gap's silence) to EC track JINGLE_TRACK's file. Writes a new file: the copied one is a
-    hard link to the original disc."""
+def add_menu_song(cue, mk_cue):
+    """Append MK's menu song (menu_song, between silences) to EC track MENU_TRACK's file. Writes a
+    new file: the copied one is a hard link to the original disc."""
     from disc import parse_cue, RAW
-    t = {t.number: t for t in parse_cue(cue)}[JINGLE_TRACK]
+    t = {t.number: t for t in parse_cue(cue)}[MENU_TRACK]
     old = open(t.file, 'rb').read()
     os.remove(t.file)
     with open(t.file, 'wb') as f:
         f.write(old)
         f.write(bytes(MENU_SONG_GAP * RAW) + menu_song(mk_cue) + bytes(MENU_TAIL * RAW))
+
+
+def add_jingle_track(cue, mk_cue):
+    """The mk_jingle parts (each after jingle_gap's silence) as the disc's last track, JINGLE_TRACK
+    (after add_stage_tracks)."""
+    from disc import parse_cue, RAW
+    assert max(t.number for t in parse_cue(cue)) == JINGLE_TRACK - 1, 'the cues: the disc should end at track 22'
+    name = os.path.splitext(os.path.basename(cue))[0]
+    stem = f'{name} (Track {JINGLE_TRACK:02d}).bin'
+    dst = os.path.join(os.path.dirname(cue), stem)
+    if os.path.exists(dst):
+        os.remove(dst)
+    with open(dst, 'wb') as f:
+        f.write(bytes(JINGLE_PREGAP * RAW))
         for i, part in enumerate(mk_jingle(mk_cue)):
             f.write(bytes(jingle_gap(i) * RAW) + part)
         f.write(bytes(JINGLE_TAIL * RAW))
+    with open(cue, 'a', newline='\r\n') as o:
+        for line in (f'FILE "{stem}" BINARY', f'  TRACK {JINGLE_TRACK:02d} AUDIO', '    INDEX 00 00:00:00',
+                     '    INDEX 01 00:02:00'):
+            o.write(line + '\n')
 
 
-# After the last part, silence: the CD plays on past a part's end, and track 19 is no longer the
-# disc's last (STAGE_TRACKS follow it): a last part left playing would run into MK's stage music.
+# After the last part, silence: the CD plays on past a part's end (a last part left playing then
+# reaches the disc's end).
 JINGLE_TAIL = 60 * 75
 
 
@@ -246,7 +264,7 @@ def add_stage_tracks(cue, mk_cue):
     from disc import parse_cue
     mk = {t.number: t for t in parse_cue(mk_cue)}
     ours = parse_cue(cue)
-    assert max(t.number for t in ours) == JINGLE_TRACK, 'stage tracks: the disc should end at track 19'
+    assert max(t.number for t in ours) == MENU_TRACK, 'stage tracks: the disc should end at track 19'
     name = os.path.splitext(os.path.basename(cue))[0]
     lines = []
     for n, m in sorted(STAGE_TRACKS.items()):

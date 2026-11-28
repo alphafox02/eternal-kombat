@@ -101,7 +101,8 @@ def fr(frame):
 
 
 HOLD_FRAMES = (fr(0x422E), fr(0x4231))  # Scorpion's frames while the rope is stuck in the victim
-PULL_GAP = 56                 # px between them when the yank ends (MK ~42 between its narrower sprites; EC bodies overlap below ~55)
+PULL_GAP = 62                 # px between them when the yank ends (MK ~42 between its narrower sprites; EC bodies overlap below ~55,
+                              # and stop Slash at 60: a smaller gap left him on the rope ~100 frames, tools/checks/spearallcheck.py)
 KNOCKDOWN = 0x1C
 UPPERCUT_FRAMES = (fr(0x4202), fr(0x4204))   # Scorpion's uppercut frames (down + Y)
 LAUNCH_VY = 282               # x16 px per call (calls every other frame): peak ~150 px after ~17 calls
@@ -1893,10 +1894,10 @@ def r_swept_by(a):
 
 
 def emit_music(a):
-    """f_music (a0 = a disc time: MK's music from the end of EC's last track)
+    """f_music (a0 = a disc time: MK's music in the disc's last track)
     and the times patches.fatality_music fills in after the 'EKMU' tag."""
-    # MK's fatality music (MK CD track 13, appended to EC's last track:
-    # cdaudio.add_mk_jingle), started by disc time; patches.fatality_music
+    # MK's fatality music (MK CD track 13, in the disc's last track:
+    # cdaudio.add_jingle_track), started by disc time; patches.fatality_music
     # writes the time after the build has its final layout
     a.label('f_music')                   # a0 = disc time (BCD MMSSFF00)
     a.w(0x48E7, 0xFFFE)                  # movem.l d0-d7/a0-a6,-(sp)

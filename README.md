@@ -235,7 +235,7 @@ python3 tools/prepare.py                 # reads only your discs: no emulator, n
   measured once on the pinned emulator core; byte for byte the recordings that
   were made by playing MK: `tools/lib/mksound_render.py --check`).
 
-Two fresh setups build the same disc, byte for byte (all 22 tracks and the cue).
+Two fresh setups build the same disc, byte for byte (all 23 tracks and the cue).
 
 A step whose output is there (and whose inputs haven't changed) is skipped, so an
 interrupted run picks up where it stopped; `--list` shows the steps.
@@ -298,9 +298,6 @@ only (PicoDrive, ares): reports from a real 32X are welcome.
   Champions' knockdown poses and trajectory.
 - **Raiden's fatality** uses an approximate blue tint and Eternal Champions' blood droplets rather
   than MK's exact explosion spray; his art shares six near-identical poses to fit player 2's memory.
-- **A menu screen left alone** (Controller Setup, Access Info: the ones that don't hand over to the
-  intro video after 5 minutes) for about 6 minutes plays on from the menu music into MK's fight cues
-  (FINISH HIM's music, the announcer). The title and main menu don't.
 - **The 32X build** is tested in emulators only (PicoDrive, ares), not on a real 32X.
 - **The app** is new: played on one Windows PC and on Linux so far. Windows warns about it the first time
   (it isn't signed), and some antivirus programs flag apps packaged this way by mistake. There's no

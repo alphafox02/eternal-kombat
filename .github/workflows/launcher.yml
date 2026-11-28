@@ -18,10 +18,10 @@ jobs:
   linux:
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install Pillow
@@ -34,7 +34,7 @@ jobs:
         run: >-
           build/package/stage/python/bin/python3 -P -c "import sys; sys.path.insert(0, 'build/package/stage/app/tools/launcher');
           import retroarch; e = retroarch.Emulator('build/emu'); e.install(); print(e.ready(), e.run, e.core); assert e.ready()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EternalKombat-linux
           path: dist/EternalKombat-x86_64.AppImage
@@ -42,10 +42,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install pyinstaller Pillow
@@ -57,7 +57,7 @@ jobs:
           build/package/stage/python/python.exe -P -c "import sys; sys.path.insert(0, 'build/package/stage/app/tools/launcher');
           import retroarch; print('7-Zip:', retroarch.sevenzip()); assert retroarch.sevenzip().endswith('7zr.exe');
           e = retroarch.Emulator('build/emu'); e.install(); print(e.ready(), e.run, e.core); assert e.ready()"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EternalKombat-windows
           path: dist/EternalKombat.exe
@@ -67,7 +67,7 @@ jobs:
     needs: [linux, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

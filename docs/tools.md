@@ -111,7 +111,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 
 | tool | what it does |
 |---|---|
-| `airspearcheck.py` | Scorpion's spear on a jumping Kano must not hang the game. |
+| `airspearcheck.py` | Scorpion's spear on a jumping Kano or Riptide must not hang the game. |
 | `allchecks.py` | Every check, for every MK fighter, on the current build (run after tools/build.py; it starts with the test suite, which boots the new disc and re-saves build/states/menu.state). |
 | `backkickcheck.py` | MK fighters' back + B is the roundhouse and back + A the sweep (as MK CD's away + kick), both sides; C, down + C, A, B as before; Sub-Zero's slide; a CPU fight unchanged. |
 | `blockcheck.py` | Does Z block for an MK fighter? |
@@ -137,7 +137,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `kickthrowcheck.py` | MK fighters throw with B (the high kick) up close, as MK CD, on both sides; toward + Y still throws; C, A, down + B don't; the CPU's fighters never run the code. |
 | `leggrabcheck.py` | Sonya's leg grab (MK CD: down + LP + LK, close; here down + X + A), with Z held too or not. |
 | `licensecheck.py` | Every tracked Python file has the MIT licence tag (SPDX) and LICENSE is there. |
-| `menumusiccheck.py` | The title left alone (4 min 55 s, until EC's intro video): EC's song, then MK's Mortal Monday music (MK CD track 20), never the fight cues after them on the track. |
+| `menumusiccheck.py` | The menus left alone: the title (4 min 55 s, until EC's intro video) plays EC's song, then MK's Mortal Monday music (MK CD track 20); Controller Setup (7 min) EC's, MK's, then EC's again; never the fight cues (the disc's last track). |
 | `pitcheck.py` | Does the Pit's fall work for every pairing? |
 | `stagepickcheck.py` | Which stage a fight is on, every case (bosses, EC vs EC, an MK fighter in the Contest, Duel and Tournament, the Duel's BACKGROUND SETTING, Reptile's match), running the built SUB.BIN's pick under unicorn. |
 | `pitstartcheck.py` | Reptile's fight starts on the Pit's bottom (never a frame on the bridge with him there); a plain Pit fight stays on the bridge. |
@@ -150,6 +150,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `sonyainputcheck.py` | Sonya's specials from the pad, both sides: forward held + HP punches (not the square wave), forward, back + HP flies, HP, back, a punch throws the rings (MK CD's; back + HP alone doesn't), close forward + HP throws; the CPU's Sonya never runs the recogniser. |
 | `soundbankcheck.py` | Do the fight's sound banks load whole? |
 | `spearcheck.py` | The spear from near to its full reach: Scorpion's and Reptile's hit in MK's time, pin the victim (MK ~34 frames), pull him in and daze him; a crouch is missed, a cornered fighter hit. |
+| `spearallcheck.py` | Scorpion's spear on every fighter (Thanatos and the Dark Champion too): each held in his own pose on the rope, pulled in and dazed promptly, the game going on; `--shots DIR` saves a frame of each on the rope. |
 | `spearsoundcheck.py` | Does the spear sound as MK's? |
 | `splitpunchcheck.py` | Johnny Cage's split punch is down + B (MK CD's down + high kick) and his down + Z blocks, on both sides; the rest of his crouch and the others' down + B as before; the CPU's Johnny never runs the code. |
 | `squarewavecheck.py` | Sonya's square wave at MK's height: over a standing opponent, into a jumping one. |

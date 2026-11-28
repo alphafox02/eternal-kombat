@@ -32,7 +32,9 @@ re-saves build/states/menu.state. In parallel where it can be (--jobs). Among th
   - the specials that name a punch take either punch, as on MK CD (tools/checks/eitherpunchcheck.py)
   - the spear's sounds: the victim's scream at the hit, GET OVER HERE at the yank - Scorpion's and
     Reptile's (tools/checks/spearsoundcheck.py); Scorpion's spear on a jumping Kano never hangs (tools/checks/airspearcheck.py);
-    both spears from 70 px to their full reach pull the victim in and daze him (tools/checks/spearcheck.py)
+    both spears from 70 px to their full reach pull the victim in and daze him (tools/checks/spearcheck.py);
+    Scorpion's spear on every fighter, Thanatos and the Dark Champion too: his own pose on the rope,
+    pulled in, dazed, no hang (tools/checks/spearallcheck.py)
   - the sound banks: every clip of FIGHT.SND and the MK fighters' voice banks in sound RAM
     (tools/checks/soundbankcheck.py)
   - round ends: knockouts at 8 moments (both victory routines, the knockdown) all reach round 2
@@ -129,6 +131,7 @@ def main():
                run('spear sounds', PY + [T('spearsoundcheck.py')]),
                run('spear on a jumper (no hang)', PY + [T('airspearcheck.py')]),
                run('spear from near to full reach: pulled in, dazed', PY + [T('spearcheck.py')]),
+               run('spear on every fighter: his pose on the rope, dazed', PY + [T('spearallcheck.py')]),
                run('FEETLAND on jump landings', PY + [T('feetcheck.py')]),
                run('MK jump grunts, none on punches (MALEJUMP, GIRLJUMP)', PY + [T('gruntcheck.py')]),
                run('unfinished FINISH HIM: no fatality music after', PY + [T('finishmusiccheck.py')]),
@@ -168,7 +171,7 @@ def main():
             ("MK's FIGHT! and FINISH HIM / FINISH HER on MK's stages", PY + [T('mktextcheck.py')]),
             ("MK's announcer says FIGHT! on MK's stages (no fighter's voices lowered for it)", PY + [T('fightvoicecheck.py')]),
             ('The title screen says ETERNAL KOMBAT', PY + [T('titlecheck.py')]),
-            ("The title plays EC's song then MK's Mortal Monday music, never the cues", PY + [T('menumusiccheck.py')]),
+            ("The menus play EC's song, MK's Mortal Monday music, round again, never the cues", PY + [T('menumusiccheck.py')]),
             ('Shang Tsung', PY + [T('shangcheck.py')]),
             ('Reptile (pit bottom, freeze, slide)', PY + [T('reptilecheck.py')]),
             ('Reptile fight soak (no freeze)', PY + [T('soakcheck.py')]),

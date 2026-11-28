@@ -7,7 +7,8 @@ past a part's end: with only 1 s of silence after it, a FINISH HIM left alone ra
 fatality music, its flame and scream) over EC's fade to the stats (cdaudio.FINISH_TAIL). Sub-Zero
 against Midknight, Midknight kept on low health until FINISH HIM, then no input to the stats screen;
 each second of sound after FINISH HIM is matched against part 1 (normalised cross-correlation; the
-bug measured 0.97-0.99). Prints the best match and its second.
+bug measured 0.97-0.99). Prints the best match and its second. And FINISH HIM's own music must be
+heard in its first seconds (part 0, 0.8+): the cues' disc times (patches.cd_times) find their track.
 
     finishmusiccheck.py [--disc CUE]
 """
@@ -25,7 +26,9 @@ def main():
     ap.add_argument('--disc', default=os.path.join(ROOT, 'build', 'Eternal Kombat', 'Eternal Kombat.cue'))
     a = ap.parse_args()
     mk = glob.glob(os.path.join(ROOT, 'roms', 'mk_us', '*', '*.cue'))[0]
-    fatal = np.frombuffer(cdaudio.mk_jingle(mk)[1], '<i2').reshape(-1, 2).astype(float).mean(1)
+    jingle = cdaudio.mk_jingle(mk)
+    finish_music = np.frombuffer(jingle[0], '<i2').reshape(-1, 2).astype(float).mean(1)
+    fatal = np.frombuffer(jingle[1], '<i2').reshape(-1, 2).astype(float).mean(1)
     with tempfile.TemporaryDirectory() as tmp:
         st = os.path.join(tmp, 'duel.state')
         subprocess.run([sys.executable, '-P', '-E', os.path.join(ROOT, 'tools', 'lib', 'duelstate.py'), '--disc', a.disc,
@@ -55,20 +58,27 @@ def main():
         sys.exit(1)
     rec = np.frombuffer(b''.join(pcm), '<i2').reshape(-1, 2).astype(float).mean(1)
     r = int(round(c.sample_rate))
-    n = 2 ** int(np.ceil(np.log2(len(fatal) + r)))
-    spec = np.fft.rfft(fatal, n)
-    best = (0.0, None)
-    for t in range(7, len(rec) // r):                       # after part 0 (6.4 s) to the stats screen
-        seg = rec[t * r:(t + 1) * r]
-        if not seg.any():
-            continue
-        corr = np.fft.irfft(spec * np.conj(np.fft.rfft(seg, n)))[:len(fatal) - r]
-        k = int(np.argmax(corr))
-        v = corr[k] / (np.linalg.norm(seg) * np.linalg.norm(fatal[k:k + r]) + 1e-9)
-        best = max(best, (float(v), t))
-    ok = best[0] < 0.5
-    print(f'FINISH HIM at frame {finish}; after its music, best match with the fatality music {best[0]:.2f}'
-          f' (second {best[1]}) -> {"ok" if ok else "FAIL"}')
+
+    def best_match(src, seconds):
+        """The best match of a second of rec (in seconds) anywhere in src -> (score, second)."""
+        n = 2 ** int(np.ceil(np.log2(len(src) + r)))
+        spec = np.fft.rfft(src, n)
+        best = (0.0, None)
+        for t in seconds:
+            seg = rec[t * r:(t + 1) * r]
+            if not seg.any():
+                continue
+            corr = np.fft.irfft(spec * np.conj(np.fft.rfft(seg, n)))[:len(src) - r]
+            k = int(np.argmax(corr))
+            v = corr[k] / (np.linalg.norm(seg) * np.linalg.norm(src[k:k + r]) + 1e-9)
+            best = max(best, (float(v), t))
+        return best
+
+    heard = best_match(finish_music, range(1, 5))
+    best = best_match(fatal, range(7, len(rec) // r))        # after part 0 (6.4 s) to the stats screen
+    ok = heard[0] >= 0.8 and best[0] < 0.5
+    print(f'FINISH HIM at frame {finish}; its music heard: match {heard[0]:.2f} (second {heard[1]}); after it, '
+          f'best match with the fatality music {best[0]:.2f} (second {best[1]}) -> {"ok" if ok else "FAIL"}')
     sys.exit(0 if ok else 1)
 
 

@@ -3395,9 +3395,9 @@ def throw_finish(ec, sources):
 
 @patch('fatality-music', "MK's CD cues: FINISH HIM's track 9; at the fatality track 13 then 10 with MK's flame and scream (disc times)")
 def fatality_music(ec, sources):
-    """cdaudio.add_mk_jingle appended MK's cues (cdaudio.mk_jingle: FINISH HIM's
-    track 9, the fatality music with each fatality's sounds, the Pit's falls) to
-    the end of the last track. Their absolute times (LBA + 150 frames of
+    """cdaudio.add_jingle_track put MK's cues (cdaudio.mk_jingle: FINISH HIM's
+    track 9, the fatality music with each fatality's sounds, the Pit's falls) in
+    the disc's last track. Their absolute times (LBA + 150 frames of
     lead-in, BCD MMSSFF00 as MSCPLAYT takes it) go after the 'EKMU' tag in
     each MK fighter's code block. Must be the last patch: it needs the data
     track's final size (build.py --32x writes them again after the 32X steps,
@@ -3414,17 +3414,17 @@ def cd_times(ec, sources, first=True):
     if 'mk_us' not in sources:
         return
     parts = cdaudio.mk_jingle(sources['mk_us'].cue)
-    appended = sum(cdaudio.jingle_gap(i) + len(p) // RAW for i, p in enumerate(parts)) + cdaudio.JINGLE_TAIL
     lba, seen = 0, set()
     for t in ec.tracks:
         if t.file in seen:
             continue
         seen.add(t.file)
-        size = ec.data.index01 + ec.data.length if t.file == ec.data.file else os.path.getsize(t.file) // RAW
-        if t.number == cdaudio.JINGLE_TRACK:
-            lba += size - appended
+        if t.number == cdaudio.JINGLE_TRACK:          # (its file: the pregap, then the parts)
+            lba += cdaudio.JINGLE_PREGAP
             break
-        lba += size
+        lba += ec.data.index01 + ec.data.length if t.file == ec.data.file else os.path.getsize(t.file) // RAW
+    else:
+        raise AssertionError(f'no track {cdaudio.JINGLE_TRACK} (the cues)')
     bcd = lambda v: (v // 10) << 4 | v % 10
     times = b''
     for i, p in enumerate(parts):
