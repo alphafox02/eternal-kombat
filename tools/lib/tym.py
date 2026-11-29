@@ -920,7 +920,7 @@ def hook(game_len, lba, secs, every_win=False):
     at = (game_len + 1) & ~1
     a = Asm(0x14000 + at)
     a.jsr(WINNER)                             # jsr $14C5A          who won (carry set: player 2)
-    a.bcc(0x65, 'lost')                       # bcs lost
+    a.bccw(0x65, 'lost')                      # bcs lost
     a.w(0x48E7, 0xFFFE)                       # movem.l d0-d7/a0-a6,-(sp)
     a.w(0x0C6E, 7, 0x1438)                    # cmpi.w #7,$1438(a6)  the Contest
     a.bcc(0x66, 'out')
