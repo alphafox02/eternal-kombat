@@ -44,6 +44,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `mklair_disc.py` | MK's Goro's Lair (the stage of MK's Shang Tsung fight), decoded from the MK disc's BACKGD6.BIN. |
 | `mkstage_disc.py` | MK's Courtyard, Palace Gates, Warrior Shrine and Throne Room, decoded from the MK disc's BACKGDn.BIN: tiles and colours from the disc, laid out by data/mk_stages/ (where MK puts each tile: numbers only); `--check` against MK's own planes. |
 | `mkpit_disc.py` | Rebuild the MK Pit fight planes and palette from disc data. |
+| `mktym_disc.py` | MK CD's Test Your Might art from RJC.PRG (the background, meter, fonts, the five blocks, the seven fighters' poses, the chips) with MK's layout; `--check` against MK's own screens, `--sheet` a picture of it all. |
 | `mkpitbottom.py` | Extract MK CD's Pit bottom (spikes, heads, impaled body): the scene the Pit fatality scrolls down to when the loser is uppercut off the bridge. |
 | `mkportraits_disc.py` | Rebuild the seven select portraits from MK CD's RJC.PRG. |
 | `mkshangmoves.py` | Shang Tsung's MK moves as capture folders, drawn straight from MK's EMP.OBJ frames in MK's own order and timing. |
@@ -70,6 +71,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `ecprobe.py` | Record which sheet frames an EC fighter uses for each action, by playing the actions in a 2-player duel. |
 | `ecstage.py` | Eternal Champions CD stages: read, render and build NAME.BG / NAME.BGI. |
 | `mkstages.py` | MK CD's five other stages as EC stages in one stage mode (packed files, a dispatcher, each init's rest generated from MK's measured scroll bands), their tasks (MK's animations; MK's FIGHT! and FINISH HIM / HER as stage sprites; MK's FIGHT! voice), and the pick: an MK fighter's fight is on one of MK's six at random. |
+| `tym.py` | Test Your Might between Contest matches for an MK fighter (every third win): its screen (TYM.CO), the block, fighter and sound files, MK's music (track 23) and voices, and GAME.CO's hook. |
 | `stageinit.py` | A stage's init (SUB.BIN) moved after its file loads into its .BGI: bsr/bra out become jsr/jmp, branches re-aimed, its palette table with it. |
 | `ectitle.py` | The title screen's logo says ETERNAL KOMBAT: EC's own letters rearranged in the title picture's tiles (GAME.DAT) and four spare palette slots (GAME.CO); --preview, --measure (the plane's map, data/ec_title/). |
 | `ecunpack.py` | Run EC's own unpacker (SUB.BIN $11784) on a .PL resource, whole frame at once (d6 bit 6 = no yield). |
@@ -180,6 +182,7 @@ Captures and measurements on the user's MK disc that made `data/` (recipes, soun
 | `mktext.py` | MK CD's FIGHT! and FINISH HIM / FINISH HER as numbers: each letter's place, size and colour per frame (data/mk_text.json), matched against PAC.PRG's letters scaled. |
 | `mkreptileref.py` | MK CD's own Reptile fight, as the reference for ours. |
 | `mksch_probe.py` | Locate an MK fighter's untouched .SCH bytes in a live fight state. |
+| `mktymref.py` | MK CD's Test Your Might as the reference: `state` (Kano at wood, build/states/mk_tym_1p.state), `video` (a break and a time-up, with sound, build/shots/tym/). |
 | `mkselectstate.py` | Make build/states/mk_select.state from a cold boot of the user's MK CD (US): the character-select screen every MK capture starts from (tools/capture/mkduelstate.py). |
 | `mksound_measure.py` | Measure what MK does with its sound chip and CD drive during each recording tools/lib/mksound_render.py reproduces, into data/mk_sound/NAME.json. |
 | `mksound_probe.py` | Find an MK disc sample in a recorded fatality WAV (research only). |

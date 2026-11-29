@@ -48,12 +48,25 @@ def attempt(state, port, jump):
 
 
 def interrupted(state, port, attack):
-    """A jumping Shadow hits Sonya in flight; track her descent and recovery."""
+    """A jumping Shadow hits Sonya in flight; track her descent and recovery. Whether his attack meets
+    her depends on the frame it starts on (from the same state: B hit every 6th start frame on one build,
+    every 2nd on another - a disc a track longer): the first of START_WAITS where it does."""
+    for wait in START_WAITS:
+        out = interrupted_at(state, port, attack, wait)
+        if out[0]:
+            break
+    return out
+
+
+START_WAITS = range(20, 26)
+
+
+def interrupted_at(state, port, attack, wait):
     me = P2 if port else P1
     c = scd.Core()
     c.load(os.path.join(ROOT, 'build', 'Eternal Kombat', 'Eternal Kombat.cue'))
     c.load_state(state)
-    c.run(20)
+    c.run(wait)
     floor = W(c.prg_ram(), me + 0x52)
     fwd, back = ('left', 'right') if port else ('right', 'left')
     for held, n in (([fwd], 3), ([], 2), ([back], 3), (['y'], 4)):
