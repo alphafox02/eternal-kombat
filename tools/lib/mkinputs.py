@@ -387,7 +387,7 @@ def r_ai(a, keep=None):
     a.label('ai_n0')
     a.w(0x205F)                          # movea.l (sp)+,a0
     a.w(0x0C69, SHANG_ID, 0x004C)        # cmpi.w #id,$4C(a1)
-    a.bccw(0x66, 'ai_ns')
+    a.bcc(0x66, 'ai_ns')
     a.w(0x48E7, 0x7080)                  # movem.l d1-d3/a0,-(sp)
     a.w(0x026E, 0xFFFC, 0x1628)          # andi.w #~(up|down),$1628(a6)
     a.w(0x41F9); a.l(P1_AT)              # lea P1,a0            his opponent
@@ -1342,6 +1342,11 @@ def r_drag(a):
     a.w(0x0469, PULL_SPEED, 0x004E)      # subi.w #SPEED,$4E(a1)
     a.bccw(0x60, 'd_out')
     a.label('d_near')
+    # never seen standing (d_nod: his idle resume address, recorded only at $BE = 0 - walking in
+    # from the fight's start, or jumping, records it late): no daze, its end would resume him at 0 -
+    # a jump to address 0, the sub CPU's ILLEGAL there, the BIOS restarting it: the game hung
+    a.w(0x4AB2, 0x1000)                  # tst.l 0(a2,d1.w)
+    a.bcc(0x67, 'd_out')                 # beq
     # yanked in: daze him - his main task resumes in EC's dizzy routine
     a.w(0x2069, 0x0088)                  # movea.l $88(a1),a0
     a.w(0x2050)                          # movea.l (a0),a0      move task
@@ -2336,7 +2341,7 @@ def r_finish(a, full=True):
     else:
         a.bccw(0x67, 'fi_out')
     a.w(0x377C, 0x0001, 0x0076)          # move.w #1,$76(a3)   the rest of the winning blow doesn't count
-    a.bccw(0x60, 'fi_out')
+    a.bcc(0x60, 'fi_out')
     a.label('fi_new')
     a.w(0x4AA8, 0x0034)                  # tst.l 52(a0)        (someone else's window)
     a.bccw(0x66, 'fi_out')
@@ -2406,7 +2411,7 @@ def r_launch(a):
     a.w(0x0C40, (0x4009 - 0x4202) & 0xFFFF)   # cmpi.w #(40:09 - 42:02),d0: down + X's strike,
     a.bcc(0x67, 'l_up')                  # beq                 the other crouching punch (MK CD: also the uppercut)
     a.w(0x0C40, 0x0002)                  # cmpi.w #2,d0
-    a.bccw(0x62, 'l_out')                # bhi
+    a.bcc(0x62, 'l_out')                # bhi
     a.label('l_up')
     a.w(0x377C, KNOCKDOWN, 0x0118)       # move.w #$1C,$118(a3)
     a.pcrel(0x41FA, 'vars')              # lea vars(pc),a0
@@ -6435,7 +6440,7 @@ def emit_throwcall(a):
     # so EC plays her lying pose and gets her up (EC's own order: fly, land,
     # bounce, land, lie, get up). Not again once her script is past it.
     a.w(0x0C40, 0x0003)                  # cmpi.w #3,d0
-    a.bccw(0x66, 'tc_nk')
+    a.bcc(0x66, 'tc_nk')
     a.w(0x48E7, 0x4020)                  # movem.l d1/a2,-(sp)
     a.w(0x2469, 0x008C)                  # movea.l $8C(a1),a2   her
     a.w(0x206A, 0x00AA)                  # movea.l $AA(a2),a0   her script's steps
@@ -7237,7 +7242,9 @@ def emit_reptile_spear(a):
     a.w(0x936B, 0x00B2)                  # sub.w d1,$B2(a3)
     a.w(0x936B, 0x004E)                  # sub.w d1,$4E(a3)
     a.bcc(0x60, 'rs_out')
-    a.label('rs_near')                   # yanked in: dazed (his move task resumes in EC's dizzy)
+    a.label('rs_near')                   # yanked in: dazed (his move task resumes in EC's dizzy) -
+    a.w(0x4A92)                          # tst.l (a2)           unless never seen standing (r_drag's d_near):
+    a.bcc(0x67, 'rs_out')                #  its end would leave him dazed for good
     a.w(0x217C); a.l(DIZZY_CODE); a.w(0x0004)   # move.l #dizzy,4(a0)
     a.w(0x4268, 0x0008)                  # clr.w 8(a0)
     a.w(0x426B, ANIM_LOOP)               # clr.w $15E(a3)      (a stale loop: STALE_LOOP)

@@ -11,9 +11,10 @@ load points STATS.CO's entry in EC's file table at the file a moment: load_file)
 - TYMBn.BIN (a block's art, its maps; wood, stone, steel, ruby, diamond) and TYMFn.BIN (an MK
   fighter's art and poses, by MK's numbering), which TYM.CO loads right after itself. All three
   end below $43000 (the sub CPU's stack is at ~$43800).
-- the hook: GAME.CO's match loop, after a won match ($14A1E: bsr $14C5A, the winner; bcc.w the
-  next match), calls hook(): a Contest win by an MK player 1, every third (MK CD: its $8F44, 3),
-  loads and runs TYM.CO, then the next match.
+- the hook: GAME.CO's Contest loop, after a won match ($14A1E: bsr $14C5A, the winner; bcc.w the
+  next match), branches to hook()'s two parts (the versus block's spare bytes, GAME.CO's end - the
+  32X build's payload follows it, below $28000): a Contest win by an MK player 1, every third (MK
+  CD: its $8F44, 3), runs TYM.CO through STATS.CO's own loader, then the next match.
 - the screen draws through the main CPU's command list (Word RAM $BDACE: the write pointer,
   $BDAD2 the count; MAIN.BIN $FF083C runs it each frame): command $8C writes a rectangle of VRAM
   words (rows, columns, address, the words; rows $80 bytes apart: plane rows). The sprites: each
@@ -49,6 +50,13 @@ NAME = 'TYM.CO'
 GAME_WON = 0x14A1E - 0x14000       # GAME.CO: bsr.w $14C5A (carry clear: player 1 won) ; bcc.w $14900 (the next match)
 NEXT_MATCH = 0x14900
 WINNER = 0x14C5A
+VERSUS_HOLE, VERSUS_ROOM = 0x14942, 32   # GAME.CO: the versus block's spare bytes (patches.pit_card: a jsr and a
+                                   #  bra.w over them, 42 - 10)
+STATS_LOADER = 0xB3B4              # SUB: file $93 (STATS.CO) to $34000, jsr $3400A, a few frames
+BOSSES = 0x31                      # the Contest's ladder: the bosses' matches from here
+THIRDS = sum(1 << n for n in range(3, 16, 3))   # ladder positions with a Test Your Might (btst: the
+                                   #  position mod 32 - the bosses' 49 on look like 17 on: none in it, and
+                                   #  TYM.CO goes straight back from BOSSES on)
 LEVEL_WORD = 0x13CF0               # the next block (0-4): SUB.BIN's last file name, dead after boot
 
 QPTR, QCOUNT = 0xBDACE, 0xBDAD2    # the main CPU's command list: write pointer, count (8 KB a frame)
@@ -627,6 +635,16 @@ def code(layout):
     a.label('main')
     a.w(0x48E7, 0xFFFE)                       # movem.l d0-d7/a0-a6,-(sp)
     a.w(0x4DF9); a.l(0x30000)                 # lea $30000,a6
+    # STATS.CO's entry as it was (the hook pointed it at this file for EC's loader, $B3B4)
+    a.w(0x23FC); a.l(layout['stats'][0]); a.l(FILES + 8 * STATS_ID)        # move.l #lba,entry
+    a.w(0x23FC); a.l(layout['stats'][1]); a.l(FILES + 8 * STATS_ID + 4)    # move.l #sectors,entry+4
+    a.w(0x0C6E, BOSSES, 0x1C04)               # cmpi.w #$31,$1C04(a6)   the bosses' matches (the hook's
+    a.bccw(0x65, 'm_go')                      # blo.w                    mask is a long: 49 on look like 17 on)
+    a.movei(STATS_ID, 0)
+    a.jsr(FREE)                               # (not left marked loaded: the statistics' next load)
+    a.w(0x4CDF, 0x7FFF)
+    a.w(0x4E75)
+    a.label('m_go')
     a.lea_pc('vars', 5)
     a.lea_a5(0, 0)
     a.movei(V_END // 2 - 1, 0)
@@ -1052,13 +1070,13 @@ def code(layout):
     return a.build()
 
 
-def files(ext=None, block_at=0x10000, fighter_at=0x10000):
+def files(ext=None, block_at=0x10000, fighter_at=0x10000, stats=(0, 0)):
     """TYM.CO, the block files, the fighter files (their data: install puts the header on; ext:
     their places, (lba, sectors); None: a first pass, for the sizes; block_at, fighter_at: where
     their data is once loaded)."""
     data, blocks, fighters = assets()
     ext = ext or [(0, 0)] * (12 + len(SOUND_BANKS))
-    co = HEADER + code(dict(data=data, ext=ext, block_at=block_at, fighter_at=fighter_at))
+    co = HEADER + code(dict(data=data, ext=ext, block_at=block_at, fighter_at=fighter_at, stats=stats))
     return co, blocks, fighters
 
 
@@ -1066,54 +1084,37 @@ def sectors(n):
     return (n + 2047) // 2048
 
 
-def hook(game_len, lba, secs, every_win=False):
-    """GAME.CO: (at its end, game_len) the match loop's 'player 1 won' becomes jsr here: the winner
-    as before; a Contest win by an MK player 1, every third (every_win: each) -> TYM.CO; then the
-    next match."""
-    at = (game_len + 1) & ~1
-    a = Asm(0x14000 + at)
-    a.jsr(WINNER)                             # jsr $14C5A          who won (carry set: player 2)
-    a.bccw(0x65, 'lost')                      # bcs lost
-    a.w(0x48E7, 0xFFFE)                       # movem.l d0-d7/a0-a6,-(sp)
-    a.w(0x0C6E, 7, 0x1438)                    # cmpi.w #7,$1438(a6)  the Contest
-    a.bcc(0x66, 'out')
-    a.w(0x302E, 0x1428)                       # move.w $1428(a6),d0  player 1's slot
-    a.w(0x0C40, 31)                           # cmpi.w #31,d0
-    a.bcc(0x62, 'out')                        # bhi out
-    a.w(0x223C); a.l(MK_SLOTS)                # move.l #mk,d1
-    a.w(0x0101)                               # btst d0,d1
-    a.bcc(0x67, 'out')                        # an MK fighter
-    if not every_win:
-        a.w(0x302E, 0x1C04)                   # move.w $1C04(a6),d0  wins in the ladder
-        a.w(0x0C40, 0x31)                     # cmpi.w #$31,d0      (the bosses)
-        a.bcc(0x6C, 'out')                    # bge out
-        a.w(0x48C0)                           # ext.l d0
-        a.w(0x80FC, 3)                        # divu.w #3,d0
-        a.w(0x4840)                           # swap d0             the remainder
-        a.w(0x4A40)                           # tst.w d0
-        a.bcc(0x66, 'out')
-    a.w(0x303C, STATS_ID)                     # move.w #id,d0
-    a.jsr(FREE)                               # (its mark cleared: another load of the id is refused)
-    a.w(0x41F9); a.l(FILES + 8 * STATS_ID)    # lea STATS.CO's entry,a0
-    a.w(0x2F10)                               # move.l (a0),-(sp)
-    a.w(0x2F28, 4)                            # move.l 4(a0),-(sp)
-    a.w(0x20BC); a.l(lba)                     # move.l #lba,(a0)      TYM.CO's place
-    a.w(0x217C); a.l(secs); a.w(4)            # move.l #secs,4(a0)
-    a.w(0x303C, STATS_ID)                     # move.w #id,d0
-    a.w(0x2D7C); a.l(BASE); a.w(0x9190)       # move.l #BASE,-$6E70(a6)
-    a.jsr(LOAD)
-    a.w(0x42AE, 0x9190)                       # clr.l -$6E70(a6)
-    a.w(0x41F9); a.l(FILES + 8 * STATS_ID)    # lea the entry,a0      back as it was
-    a.w(0x215F, 4)                            # move.l (sp)+,4(a0)
-    a.w(0x209F)                               # move.l (sp)+,(a0)
-    a.jsr(ENTRY)
-    a.label('out')
-    a.w(0x4CDF, 0x7FFF)                       # movem.l (sp)+,d0-d7/a0-a6
-    a.w(0x588F)                               # addq.l #4,sp        (not back: the next match)
-    a.jmp(NEXT_MATCH)
-    a.label('lost')
-    a.w(0x4E75)                               # rts: on at $14A26, as a bcc not taken
-    return at, a.build()
+def hook(end_at, lba, secs, every_win=False):
+    """GAME.CO's Contest loop, after a match ($14A1E: bsr.w $14C5A, the winner; bcc.w $14900, the next
+    match): its bcc.w aims at the first part, in the versus block's spare bytes (patches.GAME_VERSUS: a
+    jsr and a bra.w over 32 bytes), the rest at GAME.CO's end (end_at) - the 32X build appends its
+    select screen's payload after GAME.CO and must end below $28000: a few dozen bytes left. A Contest
+    win by an MK player 1, every third (a ladder position in THIRDS; every_win: any) -> TYM.CO, by
+    STATS.CO's own loader (SUB $B3B4: file $93 to $34000, jsr $3400A) with STATS.CO's entry pointed
+    at TYM.CO (TYM.CO puts it back); then the next match. -> (versus part, end part)."""
+    v = Asm(VERSUS_HOLE)
+    v.w(0x0C6E, 7, 0x1438)                    # cmpi.w #7,$1438(a6)  the Contest
+    v.bcc(0x66, 'next')
+    v.w(0x302E, 0x1428)                       # move.w $1428(a6),d0  player 1's slot
+    v.w(0x223C); v.l(MK_SLOTS)                # move.l #mk,d1
+    v.w(0x0101)                               # btst d0,d1           an MK fighter
+    v.bcc(0x67, 'next')
+    v.jmp(0x14000 + end_at)
+    v.label('next')
+    v.w(0x6000, (NEXT_MATCH - (VERSUS_HOLE + len(v.out) + 2)) & 0xFFFF)   # bra.w $14900
+    e = Asm(0x14000 + end_at)
+    e.w(0x302E, 0x1C04)                       # move.w $1C04(a6),d0  wins in the ladder
+    e.w(0x223C); e.l(0xFFFFFFFF if every_win else THIRDS)   # move.l #thirds,d1
+    e.w(0x0101)                               # btst d0,d1
+    e.bcc(0x67, 'next')
+    e.w(0x303C, STATS_ID)                     # move.w #$93,d0
+    e.jsr(FREE)                               # (its mark cleared: another load of the id is refused)
+    e.w(0x23FC); e.l(lba); e.l(FILES + 8 * STATS_ID)        # move.l #lba,entry      TYM.CO's place
+    e.w(0x23FC); e.l(secs); e.l(FILES + 8 * STATS_ID + 4)   # move.l #sectors,entry+4
+    e.jsr(STATS_LOADER)
+    e.label('next')
+    e.jmp(NEXT_MATCH)
+    return v.build(), e.build()
 
 
 def install(ec, every_win=False):
@@ -1134,13 +1135,21 @@ def install(ec, every_win=False):
         b = HEADER + b
         assert block_at - len(HEADER) + sectors(len(b)) * 2048 <= TOP, f'TYMS{i}.BIN: no room'
         ext.append((ec.add_file(f'TYMS{i}.BIN', b), sectors(len(b))))
-    co2, _, _ = files(ext, block_at, fighter_at)
+    st_lba, st_size = ec.files()['STATS.CO']
+    stats = (st_lba, sectors(st_size))              # (as EC's file table has it: the LBA, the sectors)
+    co2, _, _ = files(ext, block_at, fighter_at, stats)
     assert len(co2) == len(co)
     lba = ec.add_file(NAME, co2)
     game = ec.read_file('GAME.CO')
     assert game[GAME_WON:GAME_WON + 8] == bytes.fromhex('6100023a' '6400fedc'), game[GAME_WON:GAME_WON + 8].hex()
-    at, hk = hook(len(game), lba, sectors(len(co2)), every_win)
-    ec.replace_file('GAME.CO', game + bytes(at - len(game)) + hk)
-    ec.patch_file('GAME.CO', GAME_WON, bytes.fromhex('4eb9') + (0x14000 + at).to_bytes(4, 'big') + bytes.fromhex('4e71'),
-                  expect=bytes.fromhex('6100023a6400fedc'))
+    hole = VERSUS_HOLE - 0x14000
+    assert game[hole - 4:hole] == bytes.fromhex('60000022') and not any(game[hole:hole + VERSUS_ROOM]), \
+        "GAME.CO: the versus block's spare bytes aren't there (patches.pit_card's jsr + bra.w)"
+    at = (len(game) + 1) & ~1
+    part1, part2 = hook(at, lba, sectors(len(co2)), every_win)
+    assert len(part1) <= VERSUS_ROOM, f'the hook\'s first part: {len(part1)} bytes, room {VERSUS_ROOM}'
+    ec.patch_file('GAME.CO', hole, part1, expect=bytes(len(part1)))
+    ec.replace_file('GAME.CO', ec.read_file('GAME.CO') + bytes(at - len(game)) + part2)
+    bcc = (VERSUS_HOLE - (0x14000 + GAME_WON + 6)) & 0xFFFF       # bcc.w: the won match to the first part
+    ec.patch_file('GAME.CO', GAME_WON + 4, bytes.fromhex('6400') + bcc.to_bytes(2, 'big'), expect=bytes.fromhex('6400fedc'))
     return lba, len(co2), 0x14000 + at

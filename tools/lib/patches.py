@@ -992,6 +992,26 @@ BLOCK_TEST = 0x196D4         # PLYR.CO: the block decision's first test (btst #6
 HIT_PATH = 0x19750           # PLYR.CO: past the block decision: the hit lands
 
 
+SPRITE_ASSERT = 0xFA04             # SUB: EC's sprite builder's ILLEGAL (a frame past its sheet's count, $F89A;
+                                   #  no free sprite piece, $F984 / $F9E4)
+
+
+@patch('sprite-no-assert', "A sprite asking for a frame its sheet hasn't, or with no sprite pieces left, isn't drawn "
+       "that frame: EC stopped the console (an MK stage after EC stages: a HUD object animated with no sheet)")
+def sprite_no_assert(ec, sources):
+    """EC's sprite builder (SUB $F5D0) ends in ILLEGAL when an object's frame is past its sheet's frame
+    count, or the free list of sprite pieces is empty: the exception goes to the BIOS ($206), which
+    restarts the sub CPU, and the game waits for it for good (a black screen). Seen: Liu Kang against
+    Riptide on an MK stage after EC stages, the Contest with the stage coin - one of PLYR.CO's HUD
+    objects (sheet $FF, never drawn) given frame 4 as the fight set up; the sheet's table entry 0, its
+    'sheet' read from address 0. Now moveq #0,d2 there: it runs on into the builder's own end ($FA06:
+    d2 pieces to $18(a5), the flip bits kept), nothing drawn for that object that frame."""
+    sub = ec.read_file('SUB.BIN')
+    o = SPRITE_ASSERT - 0x6000
+    assert sub[o + 2:o + 6] == bytes.fromhex('3b420018'), 'SUB.BIN: not the sprite builder\'s end after its ILLEGAL'
+    ec.patch_file('SUB.BIN', o, bytes.fromhex('7400'), expect=bytes.fromhex('4afc'))
+
+
 @patch('dazed-no-block', "A frozen or dazed fighter can't block: the hit lands (MK; a frozen CPU Dawson blocked an uppercut)")
 def dazed_no_block(ec, sources):
     """A CPU Dawson frozen by Sub-Zero's ice blast blocked his uppercut (white sparks). Frozen - or
