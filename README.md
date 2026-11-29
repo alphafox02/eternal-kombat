@@ -55,6 +55,9 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
 - The one-player mode (the Contest) for every MK fighter, through Eternal Champions' bosses to his
   MK ending, with **Shang Tsung** (MK's boss, taking his opponent's form) on the way and **Reptile**
   hidden as in MK; both become selectable once you've won it.
+- **Test Your Might** in the Contest, as in MK: after every third win with an MK fighter, MK's own
+  screen, music and voices. Mash A and C to fill the meter, Start to strike: wood, stone, steel, ruby,
+  then diamond; miss and the same block comes again.
 - The title says ETERNAL KOMBAT, and the menus play Eternal Champions' theme, then MK CD's
   Mortal Monday music.
 - **Optional, with a 32X** (`tools/build.py --32x`): the select screen shows MK CD's own portraits,
@@ -235,7 +238,7 @@ python3 tools/prepare.py                 # reads only your discs: no emulator, n
   measured once on the pinned emulator core; byte for byte the recordings that
   were made by playing MK: `tools/lib/mksound_render.py --check`).
 
-Two fresh setups build the same disc, byte for byte (all 23 tracks and the cue).
+Two fresh setups build the same disc, byte for byte (all 24 tracks and the cue).
 
 A step whose output is there (and whose inputs haven't changed) is skipped, so an
 interrupted run picks up where it stopped; `--list` shows the steps.
