@@ -3393,6 +3393,13 @@ def throw_finish(ec, sources):
     print(f'        {n} fighter modules\' throw landing: FINISH HIM')
 
 
+@patch('test-your-might', "MK's Test Your Might between Contest matches for an MK fighter (every third win; tools/lib/tym.py)")
+def test_your_might(ec, sources):
+    import os, tym
+    fid, size, at = tym.install(ec, every_win=bool(os.environ.get('TYM_EVERY_WIN')))
+    print(f'        TYM.CO: LBA {fid}, {size} bytes; the hook at ${at:X} (GAME.CO)')
+
+
 @patch('fatality-music', "MK's CD cues: FINISH HIM's track 9; at the fatality track 13 then 10 with MK's flame and scream (disc times)")
 def fatality_music(ec, sources):
     """cdaudio.add_jingle_track put MK's cues (cdaudio.mk_jingle: FINISH HIM's

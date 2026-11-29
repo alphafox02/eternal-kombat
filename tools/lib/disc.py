@@ -321,8 +321,60 @@ def _set_dir_record(self, name, lba, size):
         raise KeyError(name)
 
 
+def _add_file(self, name, data):
+    """A new file in the root directory: its sectors appended to the data track (as a grown file's),
+    its record after the last one in the root directory's last sector (which must have room; the
+    directory's size is unchanged). Only for discs with a data track in its own file."""
+    if name in self.files():
+        raise ValueError(f'{name} is on the disc already')
+    if any(t.file == self.data.file for t in self.tracks[1:]):
+        raise ValueError('adding a file needs the data track in its own .bin')
+    pvd = bytearray(self.read(16))
+    root = pvd[156:156 + 34]
+    dlba, dsize = int.from_bytes(root[2:6], 'little'), int.from_bytes(root[10:14], 'little')
+    last = dlba + (dsize + USER - 1) // USER - 1
+    sec = bytearray(self.read(last))
+    pos = 0
+    while pos < USER and sec[pos]:
+        pos += sec[pos]
+    prev = sec[:pos]
+    p = 0
+    while p + prev[p] < pos:                        # (the last record: its date, its volume number)
+        p += prev[p]
+    model = prev[p:p + prev[p]]
+    ident = name.upper().encode('ascii') + b';1'
+    ln = 33 + len(ident) + (1 - len(ident) % 2)     # (padded to an even length)
+    if pos + ln > USER:
+        raise ValueError("no room for a record in the root directory's last sector")
+    lba = self.data.length
+    secs = (len(data) + USER - 1) // USER
+    padded = data.ljust(secs * USER, b'\0')
+    f = self._fh(self.data.file, write=True)
+    f.seek((self.data.index01 + lba) * RAW)
+    for i in range(secs):
+        f.write(_raw_mode1(lba + i, padded[i * USER:(i + 1) * USER]))
+    f.flush()
+    self.data.length += secs
+    n = self.data.length
+    pvd[80:88] = n.to_bytes(4, 'little') + n.to_bytes(4, 'big')
+    self.write_user(16, bytes(pvd))
+    rec = bytearray(ln)
+    rec[0] = ln
+    rec[2:10] = lba.to_bytes(4, 'little') + lba.to_bytes(4, 'big')
+    rec[10:18] = len(data).to_bytes(4, 'little') + len(data).to_bytes(4, 'big')
+    rec[18:25] = model[18:25]                       # the date
+    rec[25] = 0                                     # a file
+    rec[28:32] = model[28:32]                       # volume sequence number
+    rec[32] = len(ident)
+    rec[33:33 + len(ident)] = ident
+    sec[pos:pos + ln] = rec
+    self.write_user(last, bytes(sec))
+    return lba
+
+
 Disc.replace_file = _replace_file
 Disc._set_dir_record = _set_dir_record
+Disc.add_file = _add_file
 
 
 def copy_disc(src_cue, out_dir, name):
