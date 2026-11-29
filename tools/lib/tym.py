@@ -23,6 +23,14 @@ load points STATS.CO's entry in EC's file table at the file a moment: load_file)
   sub CPU's after one (not straight after a disc load).
 - the pad: the main CPU's raw word in the comm register $FF8010 ($40 A, $20 C, $80 Start: MK's
   own bits).
+- the sound (MK's: RJC.PRG $3776E, $9030): MK's music (its track 15: our TYM_TRACK) played once from
+  the start (BIOS MSCPLAY1, the volume up as the screen shows, cut at the fade; MK's starts before its
+  screen is drawn, 2 s of pregap ahead of it: ours has none, cdaudio.add_tym_track); MK's voices
+  (SFX6.BIN) in two banks of our own (TYMS0.BIN, TYMS1.BIN: loaded where the block's file goes, then
+  handed to EC's sound driver - $47776, as mkstages' FIGHT! - over the fighters' banks: sound RAM from
+  $3F00, which every fight's start loads again; FIGHT.SND, below, keeps MK's SMACK1 and BLOCK1, played
+  from there): "TEST YOUR MIGHT" at the start, the yell 16 frames after the strike, the smack (broken)
+  or the block's knock (not) as it's judged, the cheering with the flex.
 - which block: a word at $13CF0 (the end of SUB.BIN's file names, read only at boot): the next
   one to try; the Contest's first Test Your Might starts at wood; broken, the next (diamond, then
   wood again); not, the same again (MK CD's $8F40).
@@ -54,6 +62,24 @@ FILL_PALETTE = 0x6A02              # d2 into palette indices d0 .. d1
 FILES = 0x12E9E                    # EC's file table (built at boot: per id the LBA, the sectors - longs)
 STATS_ID = 0x93                    # STATS.CO's id: our files are loaded as it, its entry pointed at them
 
+# the sound
+SND_LOAD = 0x47776                 # EC's driver: a0 a table chunk's +$C, a1 its PCM chunk's +$C - into sound RAM
+                                   #  from the committed page (below), its ids playable
+SND_COMMIT = 0x47696               # the driver's commit: the next load goes on after the last
+SND_SET, SND_PAGE, SND_IDS, SND_MORE = 0x473C8, 0x473CA, 0x47010, 0x47562   # the committed state (words)
+SND_FIRST_PAGE = 0x3F              # sound RAM $3F00: FIGHT.SND below, the fighters' banks from here
+PLAY = 0x6D58                      # play sound d0
+BIOS, BIOS_WAIT = 0x5F22, 0x6288   # the BIOS call; EC's, then waiting until it's done
+EC_VOLUME = 0x2B3                  # the CD's volume as EC sets it (BIOS FDRSET)
+SMACK, KNOCK = 0x3EF, 0x3EB        # FIGHT.SND: MK's SMACK1, BLOCK1 (patches.FIGHT_SOUNDS)
+SND_TESTMITE, SND_MALE, SND_FEMALE, SND_CHEER = 0x3F8, 0x3F9, 0x3FA, 0x3FB   # ours (no .SND has them)
+TESTMITE_RATE = 12038              # Hz: MK's 16051 x 3/4 (at MK's, the banks don't fit sound RAM)
+SOUND_BANKS = [[(SND_TESTMITE, 'TESTMITE.SVX', TESTMITE_RATE), (SND_MALE, 'MALEHURT.SVX', None),
+                (SND_FEMALE, 'GIRLHURT.SVX', None)],
+               [(SND_CHEER, 'CHEERING.SVX', None)]]
+SONYA = 6                          # (MK's number: her yell, GIRLHURT - MK's $33ABE)
+YELL, JUDGED, CHEER = 0x10, 0x15, 0x45   # frames after the strike (MK's $33AA6, $33AFA, $33B80)
+
 PLANE_A, PLANE_B = 0x0000, 0x2000  # (EC's between matches: reg 2 = 0, reg 4 = 1, 64 x 32 cells)
 
 # our tiles (VRAM tile numbers; EC's planes, scroll and sprite tables are below $4000)
@@ -79,7 +105,8 @@ V_T, V_METER, V_EXPECT, V_CNT, V_PREV, V_STATUS, V_STRIKE, V_DRAWN = range(0, 16
 V_LEVEL, V_DIGIT, V_MLVL, V_FIGHTER, V_NEED, V_BUILDER, V_POSE, V_SHAKE = range(16, 32, 2)
 V_CHIPS = 32                       # 20 x (x, y, vx, vy) words
 V_SHCNT, V_SHVAL = V_CHIPS + 160, V_CHIPS + 162   # the shake: frames left at this step, the scroll
-V_END = V_CHIPS + 164
+V_SND = V_CHIPS + 164             # the driver's committed state, kept (4 words)
+V_END = V_SND + 8
 SHAKE = (0, 0, 4, -4, 8, -8)       # MK's ($34156, walked from the end: -8, 8, -4, 4, 0, 0; 5 frames each)
 # status bits (MK's $78A62)
 S_STRUCK, S_JUDGED, S_BROKEN, S_DONE, S_CHIPS, S_SPAWN = 0x80, 0x40, 0x01, 0x02, 0x04, 0x08
@@ -102,6 +129,45 @@ def vdp_colours(colours):
 def tile_bytes(t):
     t = np.asarray(t, np.uint8)
     return ((t[:, :, 0::2] << 4) | t[:, :, 1::2]).astype(np.uint8).tobytes()
+
+
+def sound_bank(at, sounds):
+    """sounds [(id, MK sample, Hz or None: MK's)] as a bank in the form EC's loader leaves a .SND's
+    chunks in (as mkstages.fight_voice_bank, with more sounds) -> (the sound table chunk, $1C: its
+    entries, their pointers absolute for the chunk at address at; the PCM chunk, $20: clip 0, then a
+    length and a clip each; the clips). The driver keeps pointers to the entries (it reads them as
+    the sounds play): the table stays in TYM.CO; the PCM chunk is in a file of its own (TYMSn.BIN)."""
+    import patches, mkstages
+    n = len(sounds)
+    entries, clips = b'', []
+    for k, (sid, name, hz) in enumerate(sounds):
+        rate, body = patches.mk_sample(name)
+        hz = hz or rate
+        pcm = patches.to_rf5c164(body, rate, hz, int(len(body) * hz / rate))
+        clips.append(pcm + b'\x80' * ((len(pcm) + 1) & 1) + b'\xff')
+        entries += (sid.to_bytes(2, 'big') + bytes(2) + b'\xff\xff\x3f\x00\xff\x7f' + hz.to_bytes(2, 'big')
+                    + bytes(12) + k.to_bytes(2, 'big'))
+    head = 0x10 + 4 * n
+    table = (0x1C).to_bytes(2, 'big') + bytes(4) + mkstages.FIGHT_VOICE_TABLE.to_bytes(2, 'big') + n.to_bytes(2, 'big') \
+        + b''.join((at + head + 0x1A * k).to_bytes(4, 'big') for k in range(n)) + bytes(2) + entries
+    table = (4 + len(table)).to_bytes(4, 'big') + table
+    data = clips[0] + b''.join(len(c).to_bytes(4, 'big') + c for c in clips[1:])
+    pcm = (12 + 4 + len(data)).to_bytes(4, 'big') + (0x20).to_bytes(2, 'big') + bytes(4) \
+        + mkstages.FIGHT_VOICE_SLOT.to_bytes(2, 'big') + len(clips[0]).to_bytes(4, 'big') + data
+    return table, pcm, clips
+
+
+def sound_files():
+    """The banks' PCM chunks (SOUND_BANKS; each loaded where the block's file goes, its +$C the
+    driver's a1); checked: they fit sound RAM from SND_FIRST_PAGE."""
+    import patches
+    out, pages = [], SND_FIRST_PAGE + 1           # (+1: the commit between them starts the next a page on)
+    for sounds in SOUND_BANKS:
+        _, pcm, clips = sound_bank(0, sounds)
+        out.append(pcm)
+        pages += sum(patches.fight_pages(c) for c in clips)
+    assert pages <= 0x100, f'Test Your Might sounds: {pages} pages of sound RAM, room 256'
+    return out
 
 
 class Cells:
@@ -362,6 +428,31 @@ def code(layout):
     a.restore()
     a.w(0x4E75)
 
+    # ---- play: sound d0 (EC's driver; every register kept)
+    a.label('play')
+    a.w(0x48E7, 0xFFFE)                       # movem.l d0-d7/a0-a6,-(sp)
+    a.jsr(PLAY)
+    a.w(0x4CDF, 0x7FFF)
+    a.w(0x4E75)
+
+    # ---- volume: the CD's volume d1 (BIOS FDRSET; every register kept)
+    a.label('volume')
+    a.w(0x48E7, 0xFFFE)
+    a.w(0x303C, 0x0085)                       # move.w #$85,d0
+    a.jsr(BIOS)
+    a.w(0x4CDF, 0x7FFF)
+    a.w(0x4E75)
+
+    # ---- bank: sound bank k into sound RAM (its file loaded at block_at; d0-d7/a0-a6 kept)
+    for k, sounds in enumerate(SOUND_BANKS):
+        a.label(f'bank{k}')
+        a.w(0x48E7, 0xFFFE)
+        a.lea_pc(f'sndtab{k}', 0)
+        a.movea_l(layout['block_at'] + 0xC, 1)
+        a.jsr(SND_LOAD)
+        a.w(0x4CDF, 0x7FFF)
+        a.w(0x4E75)
+
     # ---- draw_pose: d0 the pose (0-7): its blob from the fighter's file (none: nothing)
     a.label('draw_pose')
     a.movea_l(layout['fighter_at'], 0)
@@ -561,7 +652,24 @@ def code(layout):
     a.moveq(0, 0)
     a.label('m_lvl')
     a.st(0, V_LEVEL)
+    # the sounds: the banks over the fighters' (sound RAM from $3F00), the driver's committed state kept
+    for k, addr in enumerate((SND_SET, SND_PAGE, SND_IDS, SND_MORE)):
+        a.w(0x3B79); a.l(addr); a.w(V_SND + 2 * k)    # move.w addr,V_SND+2k(a5)
+    a.w(0x33FC, 1); a.l(SND_SET)              # move.w #1,SND_SET     (loads start at the committed page:)
+    a.w(0x33FC, SND_FIRST_PAGE); a.l(SND_PAGE)   # move.w #$3F,SND_PAGE
+    for k in range(len(SOUND_BANKS)):
+        a.lea_pc('ext', 0)
+        a.w(0xD0FC, (12 + k) * 8)             # adda.w #..,a0         TYMSk.BIN
+        a.movea_l(layout['block_at'] - len(HEADER), 1)
+        a.bsr('load_file')
+        a.bsr(f'bank{k}')
+        a.w(0x48E7, 0xFFFE)
+        a.jsr(SND_COMMIT)                     # (the next bank after it)
+        a.w(0x4CDF, 0x7FFF)
+    for k, addr in enumerate((SND_SET, SND_PAGE, SND_IDS, SND_MORE)):
+        a.w(0x33ED, V_SND + 2 * k); a.l(addr)    # move.w V_SND+2k(a5),addr   (as it was)
     # their files
+    a.ld(V_LEVEL, 0)
     a.w(0xE740)                               # asl.w #3,d0
     a.lea_pc('ext', 0)
     a.w(0xD0C0)                               # adda.w d0,a0
@@ -574,6 +682,14 @@ def code(layout):
     a.w(0xD0C0)                               # adda.w d0,a0
     a.movea_l(layout['fighter_at'] - len(HEADER), 1)
     a.bsr('load_file')
+    # MK's music (the disc read): its track once (BIOS MSCPLAY1), the volume 0 until the screen shows
+    a.moveq(0, 1)
+    a.bsr('volume')
+    a.w(0x48E7, 0xFFFE)
+    a.lea_pc('track', 0)
+    a.moveq(0x12, 0)
+    a.jsr(BIOS_WAIT)
+    a.w(0x4CDF, 0x7FFF)
     a.bsr('wait1')
     # the engine's sprites off (we write the list); the screen black while it's drawn
     a.w(0x102E, 0x8001)                       # move.b -$7FFF(a6),d0
@@ -650,6 +766,10 @@ def code(layout):
     a.moveq(0, 0)
     a.moveq(63, 1)
     a.jsr(SET_PALETTE)
+    a.w(0x223C); a.l(EC_VOLUME)               # move.l #vol,d1
+    a.bsr('volume')
+    a.movei(SND_TESTMITE, 0)                  # "TEST YOUR MIGHT" (MK's $338E6)
+    a.bsr('play')
 
     # ================================================================ the loop (MK's $339BE)
     a.label('loop')
@@ -714,6 +834,15 @@ def code(layout):
     a.label('struck')
     a.ld(V_T, 3)
     a.w(0x966D, V_STRIKE)                     # sub.w V_STRIKE(a5),d3
+    a.cmpid(YELL, 3)                          # the yell (Sonya's: GIRLHURT)
+    a.bcc(0x66, 's_ny')
+    a.movei(SND_MALE, 0)
+    a.cmpi(V_FIGHTER, SONYA)
+    a.bcc(0x66, 's_m')
+    a.movei(SND_FEMALE, 0)
+    a.label('s_m')
+    a.bsr('play')
+    a.label('s_ny')
     a.cmpid(0x12, 3)                          # (MK: past $12 the struck pose)
     a.bcc(0x6F, 's_1')                        # ble
     a.mvi(5, V_POSE)
@@ -727,6 +856,8 @@ def code(layout):
     a.w(0xB06D, V_NEED)                       # cmp.w V_NEED(a5),d0
     a.bcc(0x6D, 's_fail')                     # blt
     a.ori(S_BROKEN | S_SPAWN, V_STATUS)
+    a.movei(SMACK, 0)
+    a.bsr('play')
     a.mvi(12, V_SHAKE)                        # (MK's $78326: the shake from the table's end)
     a.movea_l(layout['block_at'], 0)
     a.w(0xD0E8, B_BROKEN)                     # adda.w B_BROKEN(a0),a0
@@ -734,6 +865,8 @@ def code(layout):
     a.bcc(0x60, 'after')
     a.label('s_fail')
     a.ori(S_DONE, V_STATUS)
+    a.movei(KNOCK, 0)
+    a.bsr('play')
     a.bcc(0x60, 'after')
     a.label('s_2')
     a.btst(0, 2)                              # broken: the flex at 69
@@ -741,6 +874,10 @@ def code(layout):
     a.cmpid(68, 3)
     a.bcc(0x6F, 'after')
     a.mvi(7, V_POSE)
+    a.cmpid(CHEER, 3)                         # the cheering with the flex
+    a.bcc(0x66, 'after')
+    a.movei(SND_CHEER, 0)
+    a.bsr('play')
     a.label('after')
     # the pose
     a.ld(V_POSE, 0)
@@ -846,8 +983,16 @@ def code(layout):
     a.label('f_l2')
     a.w(0x33C0); a.l(LEVEL_WORD)              # move.w d0,LEVEL_WORD
     a.label('f_lvl')
-    # faded out, the sprites gone, the scroll back, the engine's renderer back
+    # faded out (the music cut first: MK's $377B6), the sprites gone, the scroll back, the engine's renderer back
+    a.moveq(0, 1)
+    a.bsr('volume')
     a.bsr('fade')
+    a.w(0x48E7, 0xFFFE)
+    a.moveq(2, 0)                             # BIOS MSCSTOP
+    a.jsr(BIOS_WAIT)
+    a.w(0x4CDF, 0x7FFF)
+    a.w(0x223C); a.l(EC_VOLUME)               # EC's volume back
+    a.bsr('volume')
     a.moveq(0, 0)
     a.bsr('q_vsram')
     a.w(0x42B9); a.l(SPRITES)                 # clr.l SPRITES
@@ -871,6 +1016,8 @@ def code(layout):
     a.out += bytes(MK_OF_SLOT.get(s, 0) for s in range(32))
     a.label('cycle')
     a.out += bytes([0, 1, 2, 1])
+    import cdaudio
+    words('track', [cdaudio.TYM_TRACK])
     a.label('ext')
     for lba, secs in layout['ext']:
         a.l(lba); a.l(secs)
@@ -890,6 +1037,12 @@ def code(layout):
     a.out += bytes(64)
     a.label('vars')
     a.out += bytes(V_END)
+    for k, sounds in enumerate(SOUND_BANKS):      # the sound tables (the driver's a0: each one's +$C)
+        a.out += bytes(len(a.out) & 1)
+        tab, _, _ = sound_bank(a.org + len(a.out), sounds)
+        a.out += tab[:0xC]
+        a.label(f'sndtab{k}')
+        a.out += tab[0xC:]
     for label in ('chips', 'digits', 'bg', 'instr', 'timesup'):
         a.label(label)
         a.out += d[label]
@@ -904,7 +1057,7 @@ def files(ext=None, block_at=0x10000, fighter_at=0x10000):
     their places, (lba, sectors); None: a first pass, for the sizes; block_at, fighter_at: where
     their data is once loaded)."""
     data, blocks, fighters = assets()
-    ext = ext or [(0, 0)] * 12
+    ext = ext or [(0, 0)] * (12 + len(SOUND_BANKS))
     co = HEADER + code(dict(data=data, ext=ext, block_at=block_at, fighter_at=fighter_at))
     return co, blocks, fighters
 
@@ -977,6 +1130,10 @@ def install(ec, every_win=False):
         ext.append((ec.add_file(f'TYMB{i}.BIN', b), sectors(len(b))))
     for i, f in enumerate(fighters):
         ext.append((ec.add_file(f'TYMF{i}.BIN', f), sectors(len(f))))
+    for i, b in enumerate(sound_files()):
+        b = HEADER + b
+        assert block_at - len(HEADER) + sectors(len(b)) * 2048 <= TOP, f'TYMS{i}.BIN: no room'
+        ext.append((ec.add_file(f'TYMS{i}.BIN', b), sectors(len(b))))
     co2, _, _ = files(ext, block_at, fighter_at)
     assert len(co2) == len(co)
     lba = ec.add_file(NAME, co2)

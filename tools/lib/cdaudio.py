@@ -22,7 +22,7 @@ MK_FATAL_TRACK = 13
 MK_FINISH_TRACK = 9
 MK_LOSE_TRACK = 10
 FATAL_TO_LOSE = 4.2           # s of track 13 (from INDEX 01: the 2 s pregap is skipped, as MK plays) before track 10
-JINGLE_TRACK = 23            # after STAGE_TRACKS
+JINGLE_TRACK = 24            # after STAGE_TRACKS and TYM_TRACK
 JINGLE_PREGAP = 150          # sectors (2 s) of silence at its file's start (INDEX 01 00:02:00, as every track)
 JINGLE_GAP = 75               # sectors (1 s) of silence before each part
 # ... but 30 s after FINISH HIM's part 0: the CD plays on past a part's end, and a FINISH HIM left
@@ -227,9 +227,9 @@ def add_menu_song(cue, mk_cue):
 
 def add_jingle_track(cue, mk_cue):
     """The mk_jingle parts (each after jingle_gap's silence) as the disc's last track, JINGLE_TRACK
-    (after add_stage_tracks)."""
+    (after add_tym_track)."""
     from disc import parse_cue, RAW
-    assert max(t.number for t in parse_cue(cue)) == JINGLE_TRACK - 1, 'the cues: the disc should end at track 22'
+    assert max(t.number for t in parse_cue(cue)) == JINGLE_TRACK - 1, f'the cues: the disc should end at track {JINGLE_TRACK - 1}'
     name = os.path.splitext(os.path.basename(cue))[0]
     stem = f'{name} (Track {JINGLE_TRACK:02d}).bin'
     dst = os.path.join(os.path.dirname(cue), stem)
@@ -257,6 +257,32 @@ JINGLE_TAIL = 60 * 75
 # (A note from before said EC fights froze on a 20-track disc: not so - a cold-booted 20-track disc
 # fights through rounds, KOs and the stats as the 19-track one; docs/notes/2026-11.md.)
 STAGE_TRACKS = {20: 3, 21: 6, 22: 7}  # our track -> MK's
+
+
+# MK CD's Test Your Might music (its track 15: RJC.PRG plays it once, BIOS MSCPLAY1, from the
+# screen's start) as track 23, before the cues (the last track: a cue left playing runs into silence,
+# not into this). tym.py plays it by number. Without its 2 s pregap: MSCPLAY1 plays a track from its
+# start, pregap and all (MK starts it before drawing its screen; ours starts as the screen is drawn,
+# and with the pregap it came 2.6 s after).
+TYM_TRACK = 23
+MK_TYM_TRACK = 15
+
+
+def add_tym_track(cue, mk_cue):
+    """Append MK's track MK_TYM_TRACK as TYM_TRACK (after add_stage_tracks), from its INDEX 01."""
+    from disc import parse_cue, RAW
+    assert max(t.number for t in parse_cue(cue)) == TYM_TRACK - 1, f'the disc should end at track {TYM_TRACK - 1}'
+    t = {t.number: t for t in parse_cue(mk_cue)}[MK_TYM_TRACK]
+    name = os.path.splitext(os.path.basename(cue))[0]
+    stem = f'{name} (Track {TYM_TRACK:02d}).bin'
+    dst = os.path.join(os.path.dirname(cue), stem)
+    if os.path.exists(dst):
+        os.remove(dst)
+    with open(t.file, 'rb') as f, open(dst, 'wb') as o:
+        o.write(f.read()[t.index01 * RAW:])
+    with open(cue, 'a', newline='\r\n') as o:
+        for line in (f'FILE "{stem}" BINARY', f'  TRACK {TYM_TRACK:02d} AUDIO', '    INDEX 01 00:00:00'):
+            o.write(line + '\n')
 
 
 def add_stage_tracks(cue, mk_cue):

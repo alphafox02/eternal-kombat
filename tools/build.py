@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib
 from disc import Disc, copy_disc
 from inputs import ROOT, scan
 from patches import PATCHES
-from cdaudio import add_menu_song, add_stage_music, add_stage_tracks, add_jingle_track
+from cdaudio import add_menu_song, add_stage_music, add_stage_tracks, add_tym_track, add_jingle_track
 
 NAME = 'Eternal Kombat'
 OUT = os.path.join(ROOT, 'build', NAME)
@@ -54,6 +54,7 @@ def main():
         add_menu_song(cue, found['mk_us'].cue)
         add_stage_music(cue, found['mk_us'].cue)
         add_stage_tracks(cue, found['mk_us'].cue)
+        add_tym_track(cue, found['mk_us'].cue)
         add_jingle_track(cue, found['mk_us'].cue)
     ec = Disc(cue)
     for name, doc, fn in PATCHES:
