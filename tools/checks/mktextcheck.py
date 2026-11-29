@@ -52,6 +52,12 @@ def fight(c, key, disc):
     c.load_state(os.path.join(ROOT, 'build', 'states', 'menu.state'))
     at = c.prg_ram().find(table, 0x6000, 0x14000)
     c.poke_prg(at, mkstages.MODE.to_bytes(2, 'big') * len(keys) + bytes([mkstages.PACKED.index(key)]) * len(keys))
+    # the pick's coin (EC's stage or MK's) always MK's, as duelstate.py does (left to the coin, a disc
+    # whose timing differs - a track more - drew EC's Shores of Atlantis: no MK text to see)
+    coin = bytes.fromhex('72007401' '4eb900006c68' '4a40' '66')
+    k2 = c.prg_ram().find(coin, 0x6000, 0x14000)
+    assert k2 > 0, "the pick's coin isn't in SUB.BIN"
+    c.poke_prg(k2 + len(coin) - 1, b'\x60')   # bne.s -> bra.s
     c.press(['start']); c.run(240); c.press(['down']); c.run(20); c.press(['start']); c.run(240)
     c.press(['start'], port=1); c.run(40)
     for _ in range(20):
