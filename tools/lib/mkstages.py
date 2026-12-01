@@ -473,7 +473,7 @@ def anim_code(org, anim, rep, info, far=None):
                 lid = info['objects'][k]['id']
                 word = int(rep['cells'][lid][cy, cx])
                 t = (word & 0x7FF) - tiles[0]
-                px = ecstage.quantize_cell(cs[s_], line_rgb[(word >> 13) & 3])
+                px = ecstage.quantize_cell(cs[s_], line_rgb[(word >> 13) & 3], (word >> 13) & 3)
                 data[32 * t:32 * t + 32] = ecstage.encode_tiles([px])
             blocks.append(bytes(data))
         # only the tiles some state changes (the rest are the same in every state: the BG's own, in VRAM)

@@ -269,7 +269,7 @@ def _cells_from_rgba(img, line_rgb):
     op = img[:, :, 3] > 0
     lines = np.zeros((h, w), np.uint8)
     idx = np.zeros((h, w, 8, 8), np.uint8)
-    pals = [np.array(p[1:], int) for p in line_rgb]           # colours 1-15 of each line
+    pals = [art_colours(p, li) for li, p in enumerate(line_rgb)]   # colours 1-15 of each line, as art may use them
     for cy in range(h):
         for cx in range(w):
             m = op[cy * 8:cy * 8 + 8, cx * 8:cx * 8 + 8]
@@ -329,9 +329,27 @@ def raw_sheet(sid, slot, tiles, frames):
     return {('tiles', slot): tile_chunk, ('sheet', sid): sheet_chunk}
 
 
-def quantize_cell(px, line):
-    """An 8 x 8 RGBA cell -> colour indices in one palette line (line: 16 RGB colours; 0 = clear)."""
-    p = np.array(line[1:], int)
+# Palette entries stage art must not draw with: EC's HUD colours (line 1, 10-15) change at run time -
+# colour 11 every other frame (the health bars), all six at FINISH HIM - and a stage pixel drawn in
+# one flashed with them (MK's Courtyard: the dragons' eyes, its banners, the monks' heads). Kept in
+# the palette, never picked for art.
+NOT_FOR_ART = {(1, i) for i in range(10, 16)}
+FAR = 1.0e6                             # (a colour no pixel is near)
+
+
+def art_colours(line, li):
+    """Colours 1-15 of palette line li (line: its 16 RGB colours) as art may use them: NOT_FOR_ART's
+    out of reach."""
+    p = np.array(line[1:], float)
+    for l, i in NOT_FOR_ART:
+        if l == li:
+            p[i - 1] = FAR
+    return p
+
+
+def quantize_cell(px, line, li):
+    """An 8 x 8 RGBA cell -> colour indices in palette line li (line: its 16 RGB colours; 0 = clear)."""
+    p = art_colours(line, li)
     rgb = px[:, :, :3].astype(int)
     d = ((rgb[:, :, None, :] - p[None, None, :, :]) ** 2).sum(3)
     t = (d.argmin(2) + 1).astype(np.uint8)
@@ -343,7 +361,7 @@ def best_line(cells_px, line_rgb):
     """The palette line (index) that draws all these RGBA cells (a cell's states) with the least error."""
     best = None
     for li, line in enumerate(line_rgb):
-        p = np.array(line[1:], int)
+        p = art_colours(line, li)
         err = 0
         for px in cells_px:
             m = px[:, :, 3] > 0
@@ -398,7 +416,7 @@ def rgb_to_hw(c):
 def fit_palettes(images, cram, fixed, iters=8):
     """Two 16-colour lines for the stage art. fixed = {(line, index): (r,g,b)}:
     slots the game owns (line 0 colour 1 = fighter shadow, line 1 colours
-    10-15 = HUD); art may use them but they don't move. Colour 0 of each
+    10-15 = HUD); they don't move; art may use the shadow's, not NOT_FOR_ART's. Colour 0 of each
     line is transparent. Starts from the two source cram lines that cover
     the most cells exactly, then alternates cell -> line assignment and a
     weighted k-means of each line's free slots."""
@@ -433,15 +451,15 @@ def fit_palettes(images, cram, fixed, iters=8):
             line[i] = cand.pop(0) if cand else (0, 0, 0)
         pal.append(line)
 
-    def cell_err(cols, cnt, line):
-        p = np.array(line[1:], float)
+    def cell_err(cols, cnt, line, l):
+        p = art_colours(line, l)
         d = ((cols[:, None, :] - p[None, :, :]) ** 2).sum(2)
         return (d.min(1) * cnt).sum(), d.argmin(1) + 1
 
     for _ in range(iters):
         groups = [[], []]
         for cols, cnt in cells:
-            e = [cell_err(cols, cnt, pal[l])[0] for l in (0, 1)]
+            e = [cell_err(cols, cnt, pal[l], l)[0] for l in (0, 1)]
             groups[int(e[1] < e[0])].append((cols, cnt))
         changed = False
         for l in (0, 1):
@@ -450,7 +468,7 @@ def fit_palettes(images, cram, fixed, iters=8):
             X = np.concatenate([g[0] for g in groups[l]])
             Wt = np.concatenate([g[1] for g in groups[l]])
             for _k in range(4):
-                P = np.array(pal[l][1:], float)
+                P = art_colours(pal[l], l)
                 lab = ((X[:, None, :] - P[None, :, :]) ** 2).sum(2).argmin(1) + 1
                 for i in free[l]:
                     m = lab == i
@@ -460,7 +478,7 @@ def fit_palettes(images, cram, fixed, iters=8):
                             pal[l][i] = c
                             changed = True
             # an unused free slot takes the worst-served colour
-            P = np.array(pal[l][1:], float)
+            P = art_colours(pal[l], l)
             d = ((X[:, None, :] - P[None, :, :]) ** 2).sum(2)
             lab = d.argmin(1) + 1
             for i in free[l]:
@@ -470,12 +488,12 @@ def fit_palettes(images, cram, fixed, iters=8):
                     if c not in pal[l]:
                         pal[l][i] = c
                         changed = True
-                        P = np.array(pal[l][1:], float)
+                        P = art_colours(pal[l], l)
                         d = ((X[:, None, :] - P[None, :, :]) ** 2).sum(2)
                         lab = d.argmin(1) + 1
         if not changed:
             break
-    err = sum(min(cell_err(c, k, pal[0])[0], cell_err(c, k, pal[1])[0]) for c, k in cells)
+    err = sum(min(cell_err(c, k, pal[0], 0)[0], cell_err(c, k, pal[1], 1)[0]) for c, k in cells)
     npx = sum(k.sum() for _, k in cells)
     return pal, dict(source_lines=chosen, exact_cells=f'{exact}/{n}', rms=float(np.sqrt(err / max(npx, 1))))
 
@@ -1110,7 +1128,7 @@ def build(plane_a_rgba, plane_b_rgba, cram, stage='SHA', template=None, offset=(
             for cy, cx in zip(*np.nonzero(forced[:lines.shape[0], :lines.shape[1]] >= 0)):
                 li = int(forced[cy, cx])
                 lines[cy, cx] = li
-                idx[cy, cx] = quantize_cell(crop[cy * 8:cy * 8 + 8, cx * 8:cx * 8 + 8], line_rgb[li])
+                idx[cy, cx] = quantize_cell(crop[cy * 8:cy * 8 + 8, cx * 8:cx * 8 + 8], line_rgb[li], li)
         if fade:
             split = fade.get('rows', {}).get(lid, 0) // 8
             for cy in range(lines.shape[0]):

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""A short trailer of the built disc, cut to MK CD's Mortal Monday music (MK track 20, the
-menus' song: cdaudio.menu_song): from black into the title screen, the select screen, fights,
-specials, fatalities, stage finishers and the Pit, back to the title, to black. The game's own
-sound is left out; the music plays over it all.
+"""A trailer of the built disc, cut to MK CD's Mortal Monday music (MK track 20, the menus'
+song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the specials
+(Scorpion's spear on MK's Courtyard first) through its groove, the fatalities and stage finishers
+from where it gets louder, Test Your Might across its breakdown (the block breaks on the drop),
+a fast run, the title again. Each hit lands on a beat: a cut names a window around its hit, the
+loudest onset of the clip's own sound in it is found, and the cut starts that many beats before.
+The game's own sound is left out; the music plays over it all.
 
     trailer.py record [--jobs 6]   every clip, recorded from build/Eternal Kombat with the
                                    project's recorders -> build/shots/trailer/clips/ (a clip
@@ -34,39 +37,52 @@ MK = {'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'k
 SHOWCASE_STAGE = {'raiden': '21', 'subzero': '1A', 'liukang': '20', 'johnny': '1B', 'kano': '17', 'sonya': '19'}
 FATALITIES = (('scorpion', 4), ('subzero', 1), ('raiden', 5), ('kano', 6), ('johnny', 8), ('liukang', 3),
               ('sonya', 10))
-STAGES = (('dawson_sudden_kano', '21', 18, 13, 'sudden'), ('slash_overkill_johnny', '1A', 19, 3, 'overkill'),
+STAGES = (('larcen_sudden_scorpion', '1B', 20, 1, 'sudden'),   # (the ticket booth's lady)
+          ('dawson_sudden_kano', '21', 18, 13, 'sudden'), ('slash_overkill_johnny', '1A', 19, 3, 'overkill'),
           ('rax_overkill_raiden', '17', 7, 2, 'overkill'), ('shadow_overkill_sonya', '19', 16, 0, 'overkill'),
           ('jetta_sudden_scorpion', '20', 20, 9, 'sudden'))
-VENDETTAS = (('dawson_on_subzero', 13, 15, 130),)
+VENDETTAS = (('dawson_on_subzero', 13, 15, 130), ('larcen_on_kano', 1, 18, 90))   # (Larcen's stab: in reach at 90)
 
-# The cut, in order: (clip, from s, length). The music (MK track 20) runs under it from MUSIC_FROM:
-# the title until the song's first hit (15.8 s into it), the select and versus screens until its
-# drums come in (21.07 s), then cuts a whole number of beats long (BEAT: 136 to the minute).
+# The cut, in order. The music (MK track 20) runs under it from MUSIC_FROM: the title until the
+# song's first hit (15.8 s into it), the select and versus screens until its drums (21.07 s), then
+# bars of 4 beats (BEAT: 135.9 to the minute, measured: a beat at 21.09 s). The song: its groove,
+# bars 0-15; louder from bar 16; a breakdown, bars 36-39; the drop, bar 40.
+# A cut: (clip, from s, length s), or HIT(clip, window from, to, beats, lead): the clip's loudest
+# onset in the window lands `lead` beats into a cut `beats` long.
 MUSIC_FROM = 12.0
 BEAT = 0.4415
 B = lambda n: n * BEAT
+
+
+def HIT(clip, lo, hi, beats, lead):
+    return (clip, (lo, hi, lead), B(beats))
+
+
 CUTS = (('title', 0.0, 3.8), ('select', 11.0, 2.6), ('select', 20.3, 21.07 - 15.8 - 2.6),
-        # the specials, 4-5 beats each
-        ('fight_scorpion', 2.4, B(4)), ('moves_raiden', 22.0, B(4)), ('moves_subzero', 18.2, B(5)),
-        ('moves_kano', 22.1, B(4)), ('moves_liukang', 22.2, B(4)), ('moves_johnny', 9.85, B(4)),
-        ('moves_sonya', 10.0, B(4)),
-        # the finishers
-        ('fatality_scorpion', 2.3, B(8)), ('stage_rax_overkill_raiden', 6.3, B(6)),
-        ('fatality_subzero', 10.5, B(6)), ('pit_liukang', 8.4, B(8)),
-        ('vendetta_dawson_on_subzero', 5.0, B(6)), ('fatality_kano', 10.5, B(6)),
-        ('stage_shadow_overkill_sonya', 4.5, B(10)), ('fatality_raiden', 10.8, B(8)),
-        ('stage_slash_overkill_johnny', 13.1, B(6)), ('stage_jetta_sudden_scorpion', 14.7, B(6)),
-        ('fatality_sonya', 11.6, B(6)), ('fatality_johnny', 10.8, B(6)),
-        ('stage_dawson_sudden_kano', 39.9, B(6)),
+        # the groove: the specials, a bar each (the spear two: MK's FIGHT! first)
+        HIT('spear_scorpion', 1.5, 2.4, 8, 3), HIT('moves_raiden', 22.0, 24.0, 4, 2), HIT('moves_liukang', 22.5, 22.75, 4, 2),
+        HIT('moves_subzero', 19.1, 19.25, 4, 2), HIT('moves_kano', 22.1, 24.0, 4, 2), HIT('moves_johnny', 9.85, 11.6, 4, 2),
+        HIT('moves_sonya', 10.0, 11.8, 4, 2),
+        HIT('vendetta_larcen_on_kano', 5.5, 7.0, 8, 2), HIT('stage_rax_overkill_raiden', 6.3, 8.9, 8, 3),
+        HIT('vendetta_dawson_on_subzero', 5.0, 7.6, 8, 3), HIT('stage_jetta_sudden_scorpion', 14.7, 17.3, 8, 3),
+        # louder: the finishers, two bars each, the hit on the second's downbeat
+        HIT('fatality_scorpion', 2.3, 5.8, 8, 4), HIT('fatality_subzero', 10.5, 13.1, 8, 4), HIT('pit_liukang', 8.4, 11.9, 8, 4),
+        HIT('stage_larcen_sudden_scorpion', 15.8, 17.2, 8, 4), HIT('fatality_kano', 10.5, 13.1, 8, 4),
+        HIT('fatality_raiden', 10.8, 14.3, 8, 4), HIT('stage_shadow_overkill_sonya', 4.5, 8.9, 8, 4),
+        HIT('fatality_johnny', 10.8, 13.4, 8, 4), HIT('fatality_sonya', 11.6, 14.2, 8, 4),
+        HIT('stage_slash_overkill_johnny', 13.1, 15.7, 8, 4),
+        # the breakdown: Test Your Might, the block breaking on the drop (bar 40), its flex after
+        HIT('tym_kano', 11.93, 11.95, 20, 16),
+        # a fast run, then the title
+        HIT('stage_dawson_sudden_kano', 39.9, 42.5, 4, 1), HIT('fatality_liukang', 10.0, 12.6, 4, 1),
+        HIT('spear_scorpion', 3.0, 3.6, 4, 1),
         ('title', 0.0, B(8)))
 
 
 def jobs():
     """(clip name, [commands]) for every clip."""
     j = [('title', [PY + [__file__, '_title', os.path.join(CLIPS, 'title.mp4')]]),
-         ('select', [PY + [__file__, '_select', os.path.join(CLIPS, 'select.mp4')]]),
-         ('fight_scorpion', [PY + [T('dev', 'record.py'), '--state', 'scorpion_fight', '--bot', 'scorpion',
-                                    '--seconds', '25', '--out', os.path.join(CLIPS, 'fight_scorpion.mp4')]])]
+         ('select', [PY + [__file__, '_select', os.path.join(CLIPS, 'select.mp4')]])]
     for who, stage in SHOWCASE_STAGE.items():
         st = os.path.join(OUT, f'duel_{who}.state')
         j.append((f'moves_{who}', [
@@ -85,6 +101,11 @@ def jobs():
         j.append((f'vendetta_{name}', [PY + [T('lib', 'vendettacheck.py'), str(winner), str(loser), '--keep-block',
                                              '--gap', str(gap), '--frames', '1800',
                                              '--video', os.path.join(CLIPS, f'vendetta_{name}.mp4')]]))
+    sp = os.path.join(OUT, 'duel_spear.state')
+    j.append(('spear_scorpion', [PY + [T('lib', 'duelstate.py'), '--p1', str(MK['scorpion']), '--p2', str(MK['subzero']),
+                                       '--mk-stage', 'courtyard', '--out', sp],
+                                 PY + [__file__, '_spear', os.path.join(CLIPS, 'spear_scorpion.mp4')]]))
+    j.append(('tym_kano', [PY + [__file__, '_tym', os.path.join(CLIPS, 'tym_kano.mp4')]]))
     pit = os.path.join(OUT, 'duel_pit.state')
     j.append(('pit_liukang', [PY + [T('lib', 'duelstate.py'), '--p1', str(MK['liukang']), '--p2', '2',
                                     '--stage', '1F', '--out', pit],
@@ -147,6 +168,107 @@ def select(out):
     r.close()
 
 
+def spear(out):
+    """Scorpion spears Sub-Zero on MK's Courtyard (from MK's FIGHT!): walked in to ~150 px, back, back
+    + X, the rope, GET OVER HERE, the pull and daze, an uppercut."""
+    from scd import Core
+    from finishvideo import Rec
+    P1, P2 = 0x2E188, 0x2E330
+    c = Core(audio=True, saves=os.path.join(OUT, 'saves'))
+    c.load(DISC)
+    c.load_state(os.path.join(OUT, 'duel_spear.state'))
+    c.run(1)
+    c.audio.clear()
+    r = Rec(c, out)
+    r.run(40)
+    X = lambda o: int.from_bytes(c.prg_ram()[o + 0x4E:o + 0x50], 'big', signed=True)
+    for _ in range(120):
+        if abs(X(P2) - X(P1)) <= 150:
+            break
+        r.run(1, held=('right',))
+    r.run(20)
+    for b, n in ((('left',), 3), ((), 2), (('left',), 3), (('x',), 4), ((), 110), (('down', 'x'), 6), ((), 70)):
+        r.run(n, held=b)
+    r.close()
+
+
+TYM_STRIKE = 440        # the strike's frame in Test Your Might (its block breaks ~20 frames on)
+
+
+def tym(out):
+    """Kano's Contest to his third win (tools/checks/contestcheck.py), then Test Your Might: a steady
+    mash (the meter hovering), a hard one from frame 370 (it fills), the strike at TYM_STRIKE."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'checks'))
+    import contestcheck, tym as T_
+    from finishvideo import Rec
+    st = os.path.join(OUT, 'won3.state')
+
+    def won(c, f):
+        if int.from_bytes(c.prg_ram()[0x31C04:0x31C06], 'big') == 3:
+            c.save_state(st)
+            raise StopIteration
+    try:
+        contestcheck.contest(MK['kano'], 7, 90000, on_frame=won)
+    except StopIteration:
+        pass
+    T_.files()
+    V = T_.code.labels['vars']
+    from scd import Core
+    c = Core(audio=True, saves=os.path.join(OUT, 'saves'))
+    c.load(DISC)
+    c.load_state(st)
+    c.run(1)
+    c.audio.clear()
+    r = Rec(c, out)
+    started, struck = False, 0
+    for _ in range(60 * 16):
+        m = c.prg_ram()
+        now = m[0x3400A:0x3400C] == b'\x60\x00'
+        L = int.from_bytes(m[V:V + 2], 'big') if now else 0
+        started = started or (now and L == 1)
+        b = ()
+        if started and not struck:
+            if L >= TYM_STRIKE:
+                b, struck = ('start',), 1
+            elif L >= 60:
+                cyc = [('a',), ('a',)] + [()] * 4 + [('c',), ('c',)] + [()] * 4 if L < 370 else \
+                    [('a',), ('a',), (), (), ('c',), ('c',), (), ()]
+                b = cyc[L % len(cyc)]
+        elif struck == 1:
+            b, struck = ('start',), 2
+        r.run(1, held=b)
+    r.close()
+
+
+def hit_time(clip, lo, hi):
+    """The loudest onset (10 ms steps) of the clip's own sound between lo and hi s."""
+    import numpy as np
+    p = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{lo:.3f}', '-t', f'{hi - lo:.3f}', '-i', os.path.join(CLIPS, clip + '.mp4'),
+                        '-vn', '-ac', '1', '-ar', '44100', '-f', 's16le', '-'], capture_output=True, check=True)
+    a = np.frombuffer(p.stdout, '<i2').astype(np.float32)
+    n = len(a) // 441
+    if n < 3:
+        return lo
+    e = np.sqrt((a[:n * 441].reshape(n, 441) ** 2).mean(1))
+    on = np.diff(np.log(e + 1.0))
+    return lo + (int(np.argmax(on)) + 1) * 0.01
+
+
+def placed():
+    """CUTS with each hit placed: [(clip, from, length)]."""
+    out = []
+    for clip, start, dur in CUTS:
+        if isinstance(start, tuple):
+            lo, hi, lead = start
+            t = hit_time(clip, lo, hi)
+            start = t - B(lead)
+            if start < 0:
+                print(f'  {clip}: its hit at {t:.2f} s is {-start:.2f} s too early for {lead} beats before it: from 0')
+                start = 0.0
+        out.append((clip, start, dur))
+    return out
+
+
 def cut():
     """CUTS over the music, from black and back to black."""
     import cdaudio
@@ -155,7 +277,8 @@ def cut():
     from inputs import scan
     found, _, _ = scan()
     song = cdaudio.menu_song(found['mk_us'].cue)
-    total = sum(d for _, _, d in CUTS)
+    cuts = placed()
+    total = sum(d for _, _, d in cuts)
     tmp = tempfile.mkdtemp(dir=os.path.join(ROOT, 'build', 'tmp'))
     wav = os.path.join(tmp, 'song.wav')
     with wave.open(wav, 'wb') as w:
@@ -165,10 +288,10 @@ def cut():
         a = int(MUSIC_FROM * 44100) * 4
         w.writeframes(song[a:a + int((total + 1) * 44100) * 4])
     ins, parts = [], []
-    for i, (clip, start, dur) in enumerate(CUTS):
+    for i, (clip, start, dur) in enumerate(cuts):
         ins += ['-ss', f'{start:.3f}', '-t', f'{dur:.3f}', '-i', os.path.join(CLIPS, clip + '.mp4')]
         parts.append(f'[{i}:v]fps=60,scale={W}:{H}:flags=neighbor,setsar=1,settb=1/60,setpts=PTS-STARTPTS[v{i}]')
-    n = len(CUTS)
+    n = len(cuts)
     graph = ';'.join(parts) + ';' + ''.join(f'[v{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0[cat];' \
         f'[cat]fade=t=in:d={FADE},fade=t=out:st={total - FADE:.3f}:d={FADE}[v];' \
         f'[{n}:a]atrim=0:{total:.3f},volume=0.89,afade=t=in:d=0.5,afade=t=out:st={total - FADE * 1.5:.3f}:d={FADE * 1.5}[a]'
@@ -193,7 +316,7 @@ def sheet(clip):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('what', choices=('record', 'cut', 'sheet', '_title', '_select'))
+    ap.add_argument('what', choices=('record', 'cut', 'sheet', '_title', '_select', '_spear', '_tym'))
     ap.add_argument('arg', nargs='?')
     ap.add_argument('--jobs', type=int, default=6)
     a = ap.parse_args()
@@ -201,6 +324,10 @@ def main():
         return title(a.arg)
     if a.what == '_select':
         return select(a.arg)
+    if a.what == '_spear':
+        return spear(a.arg)
+    if a.what == '_tym':
+        return tym(a.arg)
     if a.what == 'sheet':
         return sheet(a.arg)
     if a.what == 'cut':
