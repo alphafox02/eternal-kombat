@@ -32,7 +32,9 @@ SCORPION_GRID, SCORPION_ID = '20', 22
 W = lambda r, o: int.from_bytes(r[o:o + 2], 'big', signed=True)
 U = lambda r, o: int.from_bytes(r[o:o + 2], 'big')
 L = lambda r, o: int.from_bytes(r[o:o + 4], 'big')
-SPEAR = (({'left'}, 3), (set(), 2), ({'left'}, 3), ({'x'}, 4))   # back, back + LP
+# back, back + LP, each held 4 frames: the game skips about 1 frame in 10, and a 2-frame release
+# that falls on a skipped one goes unseen (a plain punch comes out at half the starting frames)
+SPEAR = (({'left'}, 4), (set(), 4), ({'left'}, 4), ({'x'}, 4))
 NAMES = {2: 'Shadow', 3: 'Larcen', 4: 'R.A.X.', 5: 'Slash', 6: 'Trident', 7: 'Midknight', 8: 'Xavier',
          9: 'Blade', 10: 'Jetta', 11: 'Shang Tsung', 12: 'Liu Kang', 13: 'Kano', 14: 'Riptide',
          15: 'Ramses III', 16: 'Thanatos', 17: 'Sonya', 18: 'Johnny Cage', 19: 'Raiden', 20: 'Sub-Zero',

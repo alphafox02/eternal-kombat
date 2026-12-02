@@ -145,8 +145,10 @@ def main():
                 c.run(1)
         toward = 'right' if X(P2) > X(P1) else 'left'
         away = 'left' if toward == 'right' else 'right'
-        run(3, [{'toward': toward, 'away': away, 'down': 'down'}.get(t, t)])
-        c.run(2)
+        # (each held 4 frames, 4 apart - EC takes up to 10: the game skips about 1 frame in 10, and a
+        # 2-frame release on a skipped one goes unseen)
+        run(4, [{'toward': toward, 'away': away, 'down': 'down'}.get(t, t)])
+        c.run(4)
     r = c.prg_ram()
     print('after the input: winner state', r[P1 + 0xBE:P1 + 0xC0].hex(), 'gap', abs(X(P2) - X(P1)))
     from finishvideo import stats_screen

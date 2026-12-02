@@ -14,6 +14,7 @@ where in the track it is. Scenarios:
   - fatal_<who>: each MK fatality (tools/lib/mkfatalitycheck.py on Shadow), 15 s from the input's
     last tap, and its timing: s to the fatality music (music_start) and frames to the winner's frame
     ($1A) first changing;
+  - pit: the Pit's fall (tools/dev/pitvideo.py: Scorpion uppercuts Shadow off the bridge);
   - contest: Kano's Contest to his third win, then Test Your Might, all of it.
 The map (JSON) also keeps each recording's loudness every 0.1 s, so sound no track names (the intro
 films', streamed from the data track) is compared too. --compare names every scenario whose sequence
@@ -209,6 +210,14 @@ def scenarios(disc, only):
                 os.remove(f)                       # (made from this disc's menu)
             pcm, move = fatal(disc, who)
             yield f'fatal_{who}', pcm, {'move_frames': move}
+    if want('pit'):                             # the Pit's fall (its sound and announcer: the cues, by disc time)
+        st = duel(disc, tmp, ['--p1', str(SCORPION), '--p2', str(SHADOW), '--stage', '1F'])
+        mp4 = os.path.join(tmp, 'pit.mp4')
+        subprocess.run([sys.executable, '-P', '-E', os.path.join(ROOT, 'tools', 'dev', 'pitvideo.py'), '--state', st,
+                        '--out', mp4], check=True, capture_output=True)
+        pcm = subprocess.run(['ffmpeg', '-v', 'error', '-i', mp4, '-vn', '-ac', '2', '-ar', '44100', '-f', 's16le', '-'],
+                             capture_output=True, check=True).stdout
+        yield 'pit', pcm, {}
     if want('contest'):
         import contestcheck
         st = os.path.join(tmp, 'won3.state')
