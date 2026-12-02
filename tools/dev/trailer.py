@@ -3,8 +3,8 @@
 """A trailer of the built disc, cut to MK CD's Mortal Monday music (MK track 20, the menus'
 song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the specials
 (Scorpion's spear on MK's Courtyard first) through its groove, the fatalities and stage finishers
-from where it gets louder, Test Your Might across its breakdown (the block breaks on the drop),
-a fast run, the title again. Each hit lands on a beat: a cut names a window around its hit, the
+and the deaths, each once, the move's start on the cut (not the stand before it), Test Your
+Might (the block breaking on a bar), the title again. About 70 s. Each hit lands on a beat: a cut names a window around its hit, the
 loudest onset of the clip's own sound in it is found, and the cut starts that many beats before.
 The game's own sound is left out; the music plays over it all.
 
@@ -37,11 +37,16 @@ MK = {'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'k
 SHOWCASE_STAGE = {'raiden': '21', 'subzero': '1A', 'liukang': '20', 'johnny': '1B', 'kano': '17', 'sonya': '19'}
 FATALITIES = (('scorpion', 4), ('subzero', 1), ('raiden', 5), ('kano', 6), ('johnny', 8), ('liukang', 3),
               ('sonya', 10))
-STAGES = (('larcen_sudden_scorpion', '1B', 20, 1, 'sudden'),   # (the ticket booth's lady)
-          ('dawson_sudden_kano', '21', 18, 13, 'sudden'), ('slash_overkill_johnny', '1A', 19, 3, 'overkill'),
-          ('rax_overkill_raiden', '17', 7, 2, 'overkill'), ('shadow_overkill_sonya', '19', 16, 0, 'overkill'),
-          ('jetta_sudden_scorpion', '20', 20, 9, 'sudden'))
-VENDETTAS = (('dawson_on_subzero', 13, 15, 130), ('larcen_on_kano', 1, 18, 90))   # (Larcen's stab: in reach at 90)
+STAGES = (('larcen_sudden_scorpion', '1B', 20, 1, 'sudden'),   # (the theater's ticket-booth lady)
+          ('blast_overkill_subzero', '13', 15, 0, 'overkill'),  # (Blast's Huey gunship)
+          ('rax_overkill_raiden', '17', 7, 2, 'overkill'),
+          ('dawson_sudden_kano', '21', 18, 13, 'sudden'),
+          ('jetta_sudden_scorpion', '20', 20, 8, 'sudden'),     # (the clown car)
+          ('raven_sudden_sonya', '1E', 16, 0, 'sudden'),        # (the skull's fire)
+          ('phantom_sudden_subzero', '1D', 15, 0, 'sudden'),    # (the panthers)
+          ('xavier_overkill_scorpion', '14', 20, 6, 'overkill'),   # (the green fire)
+          ('midknight_overkill_raiden', '22', 7, 5, 'overkill'))   # (down the shaft into the machine)
+VENDETTAS = (('larcen_on_kano', 1, 18, 90),)    # (Larcen's stab: in reach at 90)
 
 # The cut, in order. The music (MK track 20) runs under it from MUSIC_FROM: the title until the
 # song's first hit (15.8 s into it), the select and versus screens until its drums (21.07 s), then
@@ -54,28 +59,33 @@ BEAT = 0.4415
 B = lambda n: n * BEAT
 
 
-def HIT(clip, lo, hi, beats, lead):
-    return (clip, (lo, hi, lead), B(beats))
+def HIT(clip, lo, hi, beats, lead, sound=False):
+    return (clip, (lo, hi, lead), B(beats), sound)
+
+
+SOUND_DUCK = 0.3        # the music's volume under a cut that plays its own sound (HIT(..., sound=True))
 
 
 CUTS = (('title', 0.0, 3.8), ('select', 11.0, 2.6), ('select', 20.3, 21.07 - 15.8 - 2.6),
-        # the groove: the specials, a bar each (the spear two: MK's FIGHT! first)
-        HIT('spear_scorpion', 1.5, 2.4, 8, 3), HIT('moves_raiden', 22.0, 24.0, 4, 2), HIT('moves_liukang', 22.5, 22.75, 4, 2),
-        HIT('moves_subzero', 19.1, 19.25, 4, 2), HIT('moves_kano', 22.1, 24.0, 4, 2), HIT('moves_johnny', 9.85, 11.6, 4, 2),
-        HIT('moves_sonya', 10.0, 11.8, 4, 2),
-        HIT('vendetta_larcen_on_kano', 5.5, 7.0, 8, 2), HIT('stage_rax_overkill_raiden', 6.3, 8.9, 8, 3),
-        HIT('vendetta_dawson_on_subzero', 5.0, 7.6, 8, 3), HIT('stage_jetta_sudden_scorpion', 14.7, 17.3, 8, 3),
-        # louder: the finishers, two bars each, the hit on the second's downbeat
-        HIT('fatality_scorpion', 2.3, 5.8, 8, 4), HIT('fatality_subzero', 10.5, 13.1, 8, 4), HIT('pit_liukang', 8.4, 11.9, 8, 4),
-        HIT('stage_larcen_sudden_scorpion', 15.8, 17.2, 8, 4), HIT('fatality_kano', 10.5, 13.1, 8, 4),
-        HIT('fatality_raiden', 10.8, 14.3, 8, 4), HIT('stage_shadow_overkill_sonya', 4.5, 8.9, 8, 4),
-        HIT('fatality_johnny', 10.8, 13.4, 8, 4), HIT('fatality_sonya', 11.6, 14.2, 8, 4),
-        HIT('stage_slash_overkill_johnny', 13.1, 15.7, 8, 4),
-        # the breakdown: Test Your Might, the block breaking on the drop (bar 40), its flex after
-        HIT('tym_kano', 11.93, 11.95, 20, 16),
-        # a fast run, then the title
-        HIT('stage_dawson_sudden_kano', 39.9, 42.5, 4, 1), HIT('fatality_liukang', 10.0, 12.6, 4, 1),
-        HIT('spear_scorpion', 3.0, 3.6, 4, 1),
+        # bars 0-7, the specials: the spear two (MK's FIGHT! first), the rest a bar each
+        HIT('spear_scorpion', 1.5, 2.4, 8, 3), HIT('moves_raiden', 22.0, 24.0, 4, 2),
+        HIT('moves_liukang', 22.5, 22.75, 4, 2), HIT('moves_subzero', 19.1, 19.25, 4, 2),
+        HIT('moves_kano', 22.1, 24.0, 4, 2), HIT('moves_johnny', 9.85, 11.6, 4, 2), HIT('moves_sonya', 10.0, 11.8, 4, 2),
+        # bars 8-19, the stages' deaths and a Vendetta, each once
+        HIT('stage_larcen_sudden_scorpion', 15.9, 16.7, 8, 6), HIT('stage_blast_overkill_subzero', 12.9, 13.2, 4, 3),
+        HIT('vendetta_larcen_on_kano', 5.5, 7.0, 4, 2), HIT('stage_rax_overkill_raiden', 7.0, 8.0, 4, 2),
+        HIT('stage_dawson_sudden_kano', 39.9, 42.5, 4, 2),
+        HIT('stage_jetta_sudden_scorpion', 15.4, 15.9, 8, 1, sound=True),   # (its crash and the car's horn)
+        HIT('stage_raven_sudden_sonya', 11.5, 12.8, 4, 1), HIT('stage_phantom_sudden_subzero', 20.0, 21.5, 4, 2),
+        HIT('stage_xavier_overkill_scorpion', 5.5, 7.0, 4, 1), HIT('stage_midknight_overkill_raiden', 16.0, 17.5, 4, 2),
+        # bars 20-35, the fatalities, two bars each from where the move starts (each one's own wait
+        # after the stage darkens is left out), its blow on the second beat
+        HIT('fatality_scorpion', 4.4, 4.8, 8, 3), HIT('fatality_subzero', 12.0, 12.7, 8, 2),
+        HIT('fatality_kano', 12.2, 12.9, 8, 2), HIT('fatality_raiden', 11.7, 12.9, 8, 2),
+        HIT('fatality_johnny', 11.5, 12.2, 8, 2), HIT('fatality_sonya', 9.6, 10.6, 8, 2),
+        HIT('fatality_liukang', 10.8, 11.6, 8, 2), HIT('pit_liukang', 8.4, 9.0, 8, 1),
+        # bars 36-38 (the song's breakdown), Test Your Might: two bars' mash, the block breaking on bar 38
+        HIT('tym_kano', 11.93, 11.95, 12, 8),
         ('title', 0.0, B(8)))
 
 
@@ -257,7 +267,7 @@ def hit_time(clip, lo, hi):
 def placed():
     """CUTS with each hit placed: [(clip, from, length)]."""
     out = []
-    for clip, start, dur in CUTS:
+    for clip, start, dur, *snd in CUTS:
         if isinstance(start, tuple):
             lo, hi, lead = start
             t = hit_time(clip, lo, hi)
@@ -265,7 +275,7 @@ def placed():
             if start < 0:
                 print(f'  {clip}: its hit at {t:.2f} s is {-start:.2f} s too early for {lead} beats before it: from 0')
                 start = 0.0
-        out.append((clip, start, dur))
+        out.append((clip, start, dur, bool(snd and snd[0])))
     return out
 
 
@@ -278,7 +288,7 @@ def cut():
     found, _, _ = scan()
     song = cdaudio.menu_song(found['mk_us'].cue)
     cuts = placed()
-    total = sum(d for _, _, d in cuts)
+    total = sum(c[2] for c in cuts)
     tmp = tempfile.mkdtemp(dir=os.path.join(ROOT, 'build', 'tmp'))
     wav = os.path.join(tmp, 'song.wav')
     with wave.open(wav, 'wb') as w:
@@ -288,13 +298,22 @@ def cut():
         a = int(MUSIC_FROM * 44100) * 4
         w.writeframes(song[a:a + int((total + 1) * 44100) * 4])
     ins, parts = [], []
-    for i, (clip, start, dur) in enumerate(cuts):
+    sounds, at = [], 0.0                       # (input, where in the trailer, how long): their own sound
+    for i, (clip, start, dur, snd) in enumerate(cuts):
+        if snd:
+            sounds.append((i, at, dur))
+        at += dur
         ins += ['-ss', f'{start:.3f}', '-t', f'{dur:.3f}', '-i', os.path.join(CLIPS, clip + '.mp4')]
         parts.append(f'[{i}:v]fps=60,scale={W}:{H}:flags=neighbor,setsar=1,settb=1/60,setpts=PTS-STARTPTS[v{i}]')
     n = len(cuts)
     graph = ';'.join(parts) + ';' + ''.join(f'[v{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=0[cat];' \
         f'[cat]fade=t=in:d={FADE},fade=t=out:st={total - FADE:.3f}:d={FADE}[v];' \
-        f'[{n}:a]atrim=0:{total:.3f},volume=0.89,afade=t=in:d=0.5,afade=t=out:st={total - FADE * 1.5:.3f}:d={FADE * 1.5}[a]'
+        f'[{n}:a]atrim=0:{total:.3f},volume=0.89,afade=t=in:d=0.5,afade=t=out:st={total - FADE * 1.5:.3f}:d={FADE * 1.5}' + \
+        ''.join(f",volume='if(between(t,{t0:.3f},{t0 + d:.3f}),{SOUND_DUCK},1)':eval=frame" for _, t0, d in sounds) + \
+        ('[mus];' + ''.join(f'[{i}:a]aresample=44100,asetpts=PTS-STARTPTS,adelay={int(t0 * 1000)}|{int(t0 * 1000)}[s{i}];'
+                            for i, t0, _ in sounds) +
+         '[mus]' + ''.join(f'[s{i}]' for i, _, _ in sounds) + f'amix=inputs={len(sounds) + 1}:normalize=0:duration=first[a]'
+         if sounds else '[a]')
     out = os.path.join(OUT, 'eternal_kombat_trailer.mp4')
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error'] + ins + ['-i', wav, '-filter_complex', graph,
                     '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', str(CRF), '-tune', 'animation',
