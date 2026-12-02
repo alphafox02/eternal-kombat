@@ -17,8 +17,9 @@ where in the track it is. Scenarios:
   - contest: Kano's Contest to his third win, then Test Your Might, all of it.
 The map (JSON) also keeps each recording's loudness every 0.1 s, so sound no track names (the intro
 films', streamed from the data track) is compared too. --compare names every scenario whose sequence
-of tracks differs or whose sound isn't alike (each 10 s against the other within 6 s: correlation
-0.9+), and lists the fatality timings side by side.
+of tracks differs, whose windows sit more than 0.5 s apart in their track (not the Contest's: its
+fights run as the CPU plays them), or - with no track named - whose sound isn't alike (each 10 s
+against the other within 6 s: correlation 0.9+); and lists the fatality timings side by side.
 
     musicmap.py [--disc CUE] [--only boot,fatal] --out MAP.json
     musicmap.py --compare OLD.json NEW.json
@@ -62,7 +63,8 @@ class Tracks:
                                energy=(e[n:] - e[:-n]).astype(np.float32), len=len(a)))
 
     def match(self, q):
-        """-> (name, track number, s into the track, score), or 'silent'."""
+        """-> (name, track number, s into the track, score), or 'silent'. (Music that repeats itself
+        can match a repeat elsewhere in its track: stage $17's, every 9.3 s.)"""
         if q.std() < 30:
             return ('silent', 0, 0.0, 0.0)
         q = (q - q.mean()) / q.std()
@@ -274,13 +276,20 @@ def compare(old, new):
             print(f'{name}: not in {new}')
             bad += 1
             continue
-        ra, rb = runs(a[name]['windows']), runs(b[name]['windows'])
+        wa, wb = a[name]['windows'], b[name]['windows']
+        ra, rb = runs(wa), runs(wb)
         ok = ra == rb
         extra = ''
-        if 'move_frames' in a[name]:
+        if 'move_frames' in a[name]:            # (a fatality's sound moves on purpose)
             extra = (f"  move {a[name]['move_frames']} -> {b[name]['move_frames']} frames; "
                      f"music {a[name]['music_s']} -> {b[name]['music_s']} s")
-        elif 'env' in a[name] and 'env' in b[name]:         # (a fatality's sound moves on purpose)
+        elif ra:
+            # where in its track each window is, old against new (the same moment, the same track)
+            shift = [wy[3] - wx[3] for wx, wy in zip(wa, wb) if wx[1] == wy[1] and wx[1] not in ('silent', '?')]
+            worst = max((abs(d) for d in shift), default=0.0)
+            extra = f'  in the track {min(shift, default=0):+.1f} to {max(shift, default=0):+.1f} s'
+            ok = ok and (worst <= 0.5 or name == 'contest')     # (the Contest's fights run as the CPU plays)
+        elif 'env' in a[name] and 'env' in b[name]:   # no track to name (the intro films): the sound itself
             r, at, lag = env_match(a[name]['env'], b[name]['env'])
             extra = f'  sound alike {r} (worst at {at} s; lags up to {lag} s)'
             ok = ok and r >= 0.9

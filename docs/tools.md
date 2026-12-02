@@ -71,7 +71,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `ecprobe.py` | Record which sheet frames an EC fighter uses for each action, by playing the actions in a 2-player duel. |
 | `ecstage.py` | Eternal Champions CD stages: read, render and build NAME.BG / NAME.BGI. |
 | `mkstages.py` | MK CD's five other stages as EC stages in one stage mode (packed files, a dispatcher, each init's rest generated from MK's measured scroll bands), their tasks (MK's animations; MK's FIGHT! and FINISH HIM / HER as stage sprites; MK's FIGHT! voice), and the pick: an MK fighter's fight is on one of MK's six at random. |
-| `tym.py` | Test Your Might between Contest matches for an MK fighter (every third win): its screen (TYM.CO), the block, fighter and sound files, MK's music (track 23) and voices, and GAME.CO's hook. |
+| `tym.py` | Test Your Might between Contest matches for an MK fighter (every third win): its screen (TYM.CO), the block, fighter and sound files, MK's music (track 23: the disc's 24, cdaudio.disc_track) and voices, and GAME.CO's hook. |
 | `stageinit.py` | A stage's init (SUB.BIN) moved after its file loads into its .BGI: bsr/bra out become jsr/jmp, branches re-aimed, its palette table with it. |
 | `ectitle.py` | The title screen's logo says ETERNAL KOMBAT: EC's own letters rearranged in the title picture's tiles (GAME.DAT) and four spare palette slots (GAME.CO); --preview, --measure (the plane's map, data/ec_title/). |
 | `ecunpack.py` | Run EC's own unpacker (SUB.BIN $11784) on a .PL resource, whole frame at once (d6 bit 6 = no yield). |
@@ -139,7 +139,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `kickthrowcheck.py` | MK fighters throw with B (the high kick) up close, as MK CD, on both sides; toward + Y still throws; C, A, down + B don't; the CPU's fighters never run the code. |
 | `leggrabcheck.py` | Sonya's leg grab (MK CD: down + LP + LK, close; here down + X + A), with Z held too or not. |
 | `licensecheck.py` | Every tracked Python file has the MIT licence tag (SPDX) and LICENSE is there. |
-| `menumusiccheck.py` | The menus left alone: the title (4 min 55 s, until EC's intro video) plays EC's song, then MK's Mortal Monday music (MK CD track 20); Controller Setup (7 min) EC's, MK's, then EC's again; never the fight cues (the disc's last track). |
+| `menumusiccheck.py` | The menus left alone: the title (4 min 55 s, until EC's intro video) plays EC's song, then MK's Mortal Monday music (MK CD track 20); Controller Setup (7 min) EC's, MK's, then EC's again; never the fight cues (the disc's track 2). |
 | `pitcheck.py` | Does the Pit's fall work for every pairing? |
 | `stagepickcheck.py` | Which stage a fight is on, every case (bosses, EC vs EC, an MK fighter in the Contest, Duel and Tournament, the Duel's BACKGROUND SETTING, Reptile's match), running the built SUB.BIN's pick under unicorn. |
 | `pitstartcheck.py` | Reptile's fight starts on the Pit's bottom (never a frame on the bridge with him there); a plain Pit fight stays on the bridge. |
@@ -211,6 +211,7 @@ For developers: disassembly, sprite and frame inspection, videos, audits, and `v
 | `hitmatrix.py` | Do the MK fighters' attacks connect like Blade's (whose moves and hit data they use), and do EC fighters' attacks connect on the MK fighters like on Blade? |
 | `inputaudit.py` | What does each direction + button do for our MK fighters? |
 | `lineup.py` | Every fighter standing side by side, as the game draws them, to judge the MK fighters' size against EC's. |
+| `musicmap.py` | The music map: every musical moment (a cold boot, the title, select, a fight on every stage, each MK fatality, a Contest to Test Your Might) recorded and each 3 s named by the disc track it is and where in it; `--compare` checks two maps play the same everywhere and lists the fatalities' timing. |
 | `movestrip.py` | Real frames of one move, enlarged side by side: an MK fighter against a standing opponent, each frame labelled. |
 | `pitvideo.py` | Record the Pit finisher (with sound): the uppercut off the bridge and the fall. |
 | `record.py` | Record a video (with sound) of the game from a savestate. |

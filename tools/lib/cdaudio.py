@@ -267,7 +267,7 @@ def add_menu_song(cue, mk_cue):
 
 def add_jingle_track(cue, mk_cue):
     """The mk_jingle parts (each after jingle_gap's silence) as the disc's last track, JINGLE_TRACK
-    (after add_tym_track)."""
+    (after add_tym_track; move_cues_first then makes it track 2)."""
     from disc import parse_cue, RAW
     assert max(t.number for t in parse_cue(cue)) == JINGLE_TRACK - 1, f'the cues: the disc should end at track {JINGLE_TRACK - 1}'
     name = os.path.splitext(os.path.basename(cue))[0]
