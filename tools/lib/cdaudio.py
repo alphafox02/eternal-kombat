@@ -3,8 +3,9 @@
 
 tools/build.py runs it before the patches: MK's Mortal Monday menu music is appended to EC's menu
 track (19), MK's Pit music replaces the Senator's stage track, MK's stage tracks follow EC's (20-22),
-and FINISH HIM, the fatality and losing cues, the Pit fall's soundtrack and the Pit announcer make the
-last track (23); patches.fatality_music then points the game at the cues by disc time."""
+and FINISH HIM, the fatality and losing cues, the Pit fall's soundtrack and the Pit announcer make a
+track of their own, moved to the front (track 2: move_cues_first); patches.fatality_music then points
+the game at the cues by disc time."""
 import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +23,7 @@ MK_FATAL_TRACK = 13
 MK_FINISH_TRACK = 9
 MK_LOSE_TRACK = 10
 FATAL_TO_LOSE = 4.2           # s of track 13 (from INDEX 01: the 2 s pregap is skipped, as MK plays) before track 10
-JINGLE_TRACK = 24            # after STAGE_TRACKS and TYM_TRACK
+JINGLE_TRACK = 24            # after STAGE_TRACKS and TYM_TRACK (as built; then move_cues_first)
 JINGLE_PREGAP = 150          # sectors (2 s) of silence at its file's start (INDEX 01 00:02:00, as every track)
 JINGLE_GAP = 75               # sectors (1 s) of silence before each part
 # ... but 30 s after FINISH HIM's part 0: the CD plays on past a part's end, and a FINISH HIM left
@@ -30,6 +31,45 @@ JINGLE_GAP = 75               # sectors (1 s) of silence before each part
 # (as if a fatality had been done; measured 9 s after part 0 began). The stats screen stops the CD
 # first (16 s after FINISH HIM in a Contest timed out).
 FINISH_TAIL = 30 * 75
+
+
+# The cues are read straight after a fatality's death art (its Z<xx>.BIN, from the data track): at the
+# disc's end (track 24) the seek there took 2.8 s of the ~4.9 s from the input to the move. So the cue
+# track is moved last of all to the front, track 2, a short seek from the data; the game's own track
+# numbers (EC's 2-19, ours 20-23: "logical") stay as they are, and EC's one music call (SUB.BIN $60DE,
+# play track d0 repeated: patches.music_track_shift) adds 1 to them. Code of ours that plays a track by
+# number itself (tym.py) asks for disc_track(n). (After its last part and JINGLE_TAIL's silence, a cue
+# left playing would now run on into track 3 - EC's track 2 - not the disc's end: none is left that
+# long, the stats screen stops the CD.)
+CUE_DISC_TRACK = 2
+
+
+def disc_track(n):
+    """A logical track number (EC's 2-19, ours 20-23) -> its number on the disc."""
+    return n + 1
+
+
+def move_cues_first(cue):
+    """Make the last track (the cues, JINGLE_TRACK) track CUE_DISC_TRACK, the others after it one on:
+    their files renamed to their new numbers, the cue sheet rewritten."""
+    import re
+    text = open(cue, newline='').read()
+    head, *blocks = re.split(r'(?=^FILE )', text, flags=re.M)
+    assert len(blocks) == JINGLE_TRACK and 'MODE1' in blocks[0], 'move_cues_first: the disc should be data + 23 audio tracks'
+    order = [blocks[0], blocks[-1]] + blocks[1:-1]
+    d, name = os.path.dirname(cue), os.path.splitext(os.path.basename(cue))[0]
+    stem = lambda n: f'{name} (Track {n:02d}).bin'
+    old = [re.search(r'FILE "([^"]+)"', b).group(1) for b in order]
+    for i, f in enumerate(old):                          # (via temporary names: the numbers overlap)
+        os.rename(os.path.join(d, f), os.path.join(d, f + f'.{i}.tmp'))
+    out = head
+    for i, (b, f) in enumerate(zip(order, old)):
+        n = i + 1
+        os.rename(os.path.join(d, f + f'.{i}.tmp'), os.path.join(d, stem(n)))
+        b = re.sub(r'FILE "[^"]+"', f'FILE "{stem(n)}"', b)
+        out += re.sub(r'TRACK \d\d ', f'TRACK {n:02d} ', b)
+    with open(cue, 'w', newline='') as o:
+        o.write(out)
 
 
 # The menus' music (EC track 19, which EC plays with the BIOS's repeat, MSCPLAYR) is followed by MK

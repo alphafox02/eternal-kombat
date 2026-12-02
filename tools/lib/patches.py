@@ -3420,11 +3420,27 @@ def test_your_might(ec, sources):
     print(f'        TYM.CO: LBA {fid}, {size} bytes; the hook at ${at:X} (GAME.CO)')
 
 
+MUSIC_CALL = 0x60DE         # SUB.BIN: EC's music call, play track d0 repeated (BIOS MSCPLAYR)
+
+
+@patch('music-track-shift', "EC's music call plays track n + 1: the cues are track 2 (cdaudio.move_cues_first)")
+def music_track_shift(ec, sources):
+    """Every piece of music EC plays goes through MUSIC_CALL (the menus, stages, characters, endings;
+    our MK stages' tracks too, from its tables): it keeps the track in a word at $60FC for the BIOS
+    (a0). One instruction more makes that word d0 + 1 - EC's numbers stay as they are - in the same
+    10 bytes: lea $60FC(pc),a0 / move.w d0,(a0) / move.w #$13,d0 -> ... / addq.w #1,(a0) / moveq #$13,d0.
+    (Without MK's disc there are no cues, nothing moved: EC's numbers as they were.)"""
+    if 'mk_us' not in sources:
+        return
+    ec.patch_file('SUB.BIN', MUSIC_CALL - 0x6000, bytes.fromhex('41fa001c' '3080' '5250' '7013'),
+                  expect=bytes.fromhex('41fa001c' '3080' '303c0013'))
+
+
 @patch('fatality-music', "MK's CD cues: FINISH HIM's track 9; at the fatality track 13 then 10 with MK's flame and scream (disc times)")
 def fatality_music(ec, sources):
     """cdaudio.add_jingle_track put MK's cues (cdaudio.mk_jingle: FINISH HIM's
     track 9, the fatality music with each fatality's sounds, the Pit's falls) in
-    the disc's last track. Their absolute times (LBA + 150 frames of
+    a track of their own, track 2 (cdaudio.move_cues_first). Their absolute times (LBA + 150 frames of
     lead-in, BCD MMSSFF00 as MSCPLAYT takes it) go after the 'EKMU' tag in
     each MK fighter's code block. Must be the last patch: it needs the data
     track's final size (build.py --32x writes them again after the 32X steps,
@@ -3446,12 +3462,12 @@ def cd_times(ec, sources, first=True):
         if t.file in seen:
             continue
         seen.add(t.file)
-        if t.number == cdaudio.JINGLE_TRACK:          # (its file: the pregap, then the parts)
+        if t.number == cdaudio.CUE_DISC_TRACK:        # (its file: the pregap, then the parts)
             lba += cdaudio.JINGLE_PREGAP
             break
         lba += ec.data.index01 + ec.data.length if t.file == ec.data.file else os.path.getsize(t.file) // RAW
     else:
-        raise AssertionError(f'no track {cdaudio.JINGLE_TRACK} (the cues)')
+        raise AssertionError(f'no track {cdaudio.CUE_DISC_TRACK} (the cues)')
     bcd = lambda v: (v // 10) << 4 | v % 10
     times = b''
     for i, p in enumerate(parts):

@@ -5,7 +5,7 @@
 The menus' track (19) holds EC's song, then MK's (cdaudio.MENU_SONG_TRACK); EC repeats it with the
 BIOS. The fight cues (FINISH HIM's music, the fatalities', the announcer) followed them on that
 track once, and a menu left running played on into them (random MK announcer lines); they are the
-disc's last track now (cdaudio.JINGLE_TRACK). Each 3 s of sound every 10 s is matched (normalised
+disc's track 2 now (cdaudio.CUE_DISC_TRACK). Each 3 s of sound every 10 s is matched (normalised
 cross-correlation) against EC's song (the EC disc's track 19), MK's track 20 and the built disc's
 cue track:
   - the title, left 4 min 55 s (it hands over to EC's intro video at 5:00, inside MK's song): EC's
@@ -51,7 +51,7 @@ def main():
     mk_cue = glob.glob(os.path.join(ROOT, 'roms', 'mk_us', '*', '*.cue'))[0]
     ec = np.fromfile(track(ec_cue, 19), np.int16)
     song = np.frombuffer(cdaudio.menu_song(mk_cue), np.int16)
-    cues = np.fromfile(track(a.disc, cdaudio.JINGLE_TRACK), np.int16)
+    cues = np.fromfile(track(a.disc, cdaudio.CUE_DISC_TRACK), np.int16)
     src = {'EC': mono(ec), 'MK': mono(song), 'cues': mono(cues)}
 
     def listen(c, seconds):

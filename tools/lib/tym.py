@@ -1035,7 +1035,7 @@ def code(layout):
     a.label('cycle')
     a.out += bytes([0, 1, 2, 1])
     import cdaudio
-    words('track', [cdaudio.TYM_TRACK])
+    words('track', [cdaudio.disc_track(cdaudio.TYM_TRACK)])   # (played by number: its place on the disc)
     a.label('ext')
     for lba, secs in layout['ext']:
         a.l(lba); a.l(secs)
