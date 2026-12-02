@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """A trailer of the built disc, cut to MK CD's Mortal Monday music (MK track 20, the menus'
-song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the specials
-(Scorpion's spear on MK's Courtyard first) through its groove, the fatalities and stage finishers
-and the deaths, each once, the move's start on the cut (not the stand before it), Test Your
-Might (the block breaking on a bar), the title again. About 70 s. Each hit lands on a beat: a cut names a window around its hit, the
+song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the stages'
+deaths through its groove, the fatalities, each fighter's special as the song calls his name
+(Scorpion's spear on MK's Courtyard), the rest of the fatalities, the Pit, each once, the move's
+start on the cut (not the stand before it), Test Your Might (the block breaking on a bar), the
+title again. About 80 s. Each hit lands on a beat: a cut names a window around its hit, the
 loudest onset of the clip's own sound in it is found, and the cut starts that many beats before.
 The game's own sound is left out; the music plays over it all.
 
@@ -53,7 +54,8 @@ VENDETTAS = (('larcen_on_kano', 1, 18, 90),)    # (Larcen's stab: in reach at 90
 # bars of 4 beats (BEAT: 135.9 to the minute, measured: a beat at 21.09 s). The song: its groove,
 # bars 0-15; louder from bar 16; a breakdown, bars 36-39; the drop, bar 40.
 # A cut: (clip, from s, length s), or HIT(clip, window from, to, beats, lead): the clip's loudest
-# onset in the window lands `lead` beats into a cut `beats` long.
+# onset in the window lands `lead` beats into a cut `beats` long; AT(clip, at s, beats, lead): the hit
+# at a given time (the clips as recorded on 2026-12-02: re-recorded, check them with sheet).
 MUSIC_FROM = 12.0
 BEAT = 0.4415
 B = lambda n: n * BEAT
@@ -63,29 +65,35 @@ def HIT(clip, lo, hi, beats, lead, sound=False):
     return (clip, (lo, hi, lead), B(beats), sound)
 
 
+def AT(clip, t, beats, lead, sound=False):
+    """HIT with the hit's time in the clip given (where its loudest onset is another sound)."""
+    return (clip, (t, t, lead), B(beats), sound)
+
+
 SOUND_DUCK = 0.3        # the music's volume under a cut that plays its own sound (HIT(..., sound=True))
 
 
 CUTS = (('title', 0.0, 3.8), ('select', 11.0, 2.6), ('select', 20.3, 21.07 - 15.8 - 2.6),
-        # bars 0-7, the specials: the spear two (MK's FIGHT! first), the rest a bar each
-        HIT('spear_scorpion', 1.5, 2.4, 8, 3), HIT('moves_raiden', 22.0, 24.0, 4, 2),
-        HIT('moves_liukang', 22.5, 22.75, 4, 2), HIT('moves_subzero', 19.1, 19.25, 4, 2),
-        HIT('moves_kano', 22.1, 24.0, 4, 2), HIT('moves_johnny', 9.85, 11.6, 4, 2), HIT('moves_sonya', 10.0, 11.8, 4, 2),
-        # bars 8-19, the stages' deaths and a Vendetta, each once
-        HIT('stage_larcen_sudden_scorpion', 15.9, 16.7, 8, 6), HIT('stage_blast_overkill_subzero', 12.9, 13.2, 4, 3),
-        HIT('vendetta_larcen_on_kano', 5.5, 7.0, 4, 2), HIT('stage_rax_overkill_raiden', 7.0, 8.0, 4, 2),
-        HIT('stage_dawson_sudden_kano', 39.9, 42.5, 4, 2),
-        HIT('stage_jetta_sudden_scorpion', 15.4, 15.9, 8, 1, sound=True),   # (its crash and the car's horn)
-        HIT('stage_raven_sudden_sonya', 11.5, 12.8, 4, 1), HIT('stage_phantom_sudden_subzero', 20.0, 21.5, 4, 2),
-        HIT('stage_xavier_overkill_scorpion', 5.5, 7.0, 4, 1), HIT('stage_midknight_overkill_raiden', 16.0, 17.5, 4, 2),
-        # bars 20-35, the fatalities, two bars each from where the move starts (each one's own wait
-        # after the stage darkens is left out), its blow on the second beat
-        HIT('fatality_scorpion', 4.4, 4.8, 8, 3), HIT('fatality_subzero', 12.0, 12.7, 8, 2),
-        HIT('fatality_kano', 12.2, 12.9, 8, 2), HIT('fatality_raiden', 11.7, 12.9, 8, 2),
-        HIT('fatality_johnny', 11.5, 12.2, 8, 2), HIT('fatality_sonya', 9.6, 10.6, 8, 2),
-        HIT('fatality_liukang', 10.8, 11.6, 8, 2), HIT('pit_liukang', 8.4, 9.0, 8, 1),
+        # bars 0-11, the stages' deaths and a Vendetta, each once
+        AT('stage_larcen_sudden_scorpion', 16.53, 8, 6), AT('stage_blast_overkill_subzero', 13.12, 4, 3),
+        AT('vendetta_larcen_on_kano', 6.86, 4, 2), AT('stage_rax_overkill_raiden', 7.79, 4, 2),
+        AT('stage_dawson_sudden_kano', 40.90, 4, 2),
+        AT('stage_jetta_sudden_scorpion', 15.60, 8, 1, sound=True),   # (its crash and the car's horn)
+        AT('stage_raven_sudden_sonya', 12.15, 4, 1), AT('stage_phantom_sudden_subzero', 20.80, 4, 2),
+        AT('stage_xavier_overkill_scorpion', 6.78, 4, 1), AT('stage_midknight_overkill_raiden', 17.22, 4, 2),
+        # bars 12-19 and 27-32, the fatalities, two bars each from where the move starts (each one's
+        # own wait after the stage darkens is left out), its blow on the second beat
+        AT('fatality_scorpion', 4.53, 8, 3), AT('fatality_subzero', 10.83, 8, 2),
+        AT('fatality_kano', 11.79, 8, 2), AT('fatality_raiden', 10.92, 8, 2),
+        # bars 20-26, the song's roll call (a name on each bar's first beat): each one's special
+        AT('moves_kano', 22.88, 4, 2), AT('moves_liukang', 22.49, 4, 2), AT('moves_raiden', 22.66, 4, 2),
+        AT('moves_johnny', 10.25, 4, 2), AT('spear_scorpion', 1.80, 4, 1), AT('moves_subzero', 19.16, 4, 2),
+        AT('moves_sonya', 10.18, 4, 2),
+        AT('fatality_johnny', 11.05, 8, 2), AT('fatality_sonya', 10.46, 8, 2), AT('fatality_liukang', 10.32, 8, 2),
+        # bars 33-35, the Pit
+        AT('pit_liukang', 8.37, 12, 1),
         # bars 36-38 (the song's breakdown), Test Your Might: two bars' mash, the block breaking on bar 38
-        HIT('tym_kano', 11.93, 11.95, 12, 8),
+        AT('tym_kano', 12.16, 12, 8),
         ('title', 0.0, B(8)))
 
 
@@ -226,7 +234,7 @@ def tym(out):
     from scd import Core
     c = Core(audio=True, saves=os.path.join(OUT, 'saves'))
     c.load(DISC)
-    c.load_state(st)
+    c.load_state(st, check=False)            # (made just now on this disc; TYM's hook has STATS.CO's entry changed)
     c.run(1)
     c.audio.clear()
     r = Rec(c, out)
@@ -253,6 +261,8 @@ def tym(out):
 def hit_time(clip, lo, hi):
     """The loudest onset (10 ms steps) of the clip's own sound between lo and hi s."""
     import numpy as np
+    if hi - lo < 0.03:
+        return lo
     p = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{lo:.3f}', '-t', f'{hi - lo:.3f}', '-i', os.path.join(CLIPS, clip + '.mp4'),
                         '-vn', '-ac', '1', '-ar', '44100', '-f', 's16le', '-'], capture_output=True, check=True)
     a = np.frombuffer(p.stdout, '<i2').astype(np.float32)
