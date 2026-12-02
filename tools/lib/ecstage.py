@@ -329,11 +329,11 @@ def raw_sheet(sid, slot, tiles, frames):
     return {('tiles', slot): tile_chunk, ('sheet', sid): sheet_chunk}
 
 
-# Palette entries stage art must not draw with: EC's HUD colours (line 1, 10-15) change at run time -
-# colour 11 every other frame (the health bars), all six at FINISH HIM - and a stage pixel drawn in
-# one flashed with them (MK's Courtyard: the dragons' eyes, its banners, the monks' heads). Kept in
-# the palette, never picked for art.
-NOT_FOR_ART = {(1, i) for i in range(10, 16)}
+# Palette entries stage art must not draw with: EC's HUD blinks line 1 colour 11 every other frame (the
+# health bars), and a stage pixel drawn in it flashed with it (MK's Courtyard: the dragons' eyes, its
+# banners, the monks' heads; the Throne Room). Kept in the palette, never picked for art. (All of the
+# HUD's 10-15 cost too much likeness: the Courtyard 16.7% unlike MK's, mkstagecheck.)
+NOT_FOR_ART = {(1, 11)}
 FAR = 1.0e6                             # (a colour no pixel is near)
 
 
