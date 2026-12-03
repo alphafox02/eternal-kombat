@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 """A trailer of the built disc, cut to MK CD's Mortal Monday music (MK track 20, the menus'
-song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the stages'
-deaths through its groove, the fatalities, each fighter's special as the song calls his name
-(Scorpion's spear on MK's Courtyard), the rest of the fatalities, the Pit, each once, the move's
-start on the cut (not the stand before it), Test Your Might (the block breaking on a bar), the
-title again. About 80 s. Each hit lands on a beat: a cut names a window around its hit, the
+song: cdaudio.menu_song): the title, the select screen, then on the song's bars - the versus
+screen's fight (Scorpion's spear on MK's Courtyard), the stages' deaths and EC champions'
+Vendettas on MK fighters through its groove, the fatalities, each fighter's special as the song
+calls his name, the rest of the fatalities, the Pit, each once, the move's start on the cut (not
+the stand before it), Test Your Might (the block breaking on a bar), the boulder landing on the
+song's drop, the title again. About 85 s. Each hit lands on a beat: a cut names a window around its hit, the
 loudest onset of the clip's own sound in it is found, and the cut starts that many beats before.
 The game's own sound is left out; the music plays over it all.
 
@@ -35,7 +36,7 @@ FADE = 1.5                      # s: in from black, out to black
 # select-grid presses (tools/lib/duelstate.py): MK's and some of EC's
 MK = {'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'kano': 18, 'johnny': 19}
 # a stage per showcase (stage modes, tools/lib/duelstate.py --stage)
-SHOWCASE_STAGE = {'raiden': '21', 'subzero': '1A', 'liukang': '20', 'johnny': '1B', 'kano': '17', 'sonya': '19'}
+SHOWCASE_STAGE = {'scorpion': '1D', 'raiden': '21', 'subzero': '1A', 'liukang': '20', 'johnny': '1B', 'kano': '17', 'sonya': '19'}
 FATALITIES = (('scorpion', 4), ('subzero', 1), ('raiden', 5), ('kano', 6), ('johnny', 8), ('liukang', 3),
               ('sonya', 10))
 STAGES = (('larcen_sudden_scorpion', '1B', 20, 1, 'sudden'),   # (the theater's ticket-booth lady)
@@ -47,7 +48,11 @@ STAGES = (('larcen_sudden_scorpion', '1B', 20, 1, 'sudden'),   # (the theater's 
           ('phantom_sudden_subzero', '1D', 15, 0, 'sudden'),    # (the panthers)
           ('xavier_overkill_scorpion', '14', 20, 6, 'overkill'),   # (the green fire)
           ('midknight_overkill_raiden', '22', 7, 5, 'overkill'))   # (down the shaft into the machine)
-VENDETTAS = (('larcen_on_kano', 1, 18, 90),)    # (Larcen's stab: in reach at 90)
+# EC champions' Vendettas on MK fighters: (name, winner, loser (select-grid presses), the gap for
+# the input (each one's reach), stage)
+VENDETTAS = (('larcen_on_kano', 1, 18, 90, '1B'),         # (Larcen's stab)
+             ('dawson_on_subzero', 13, 15, 130, '14'),    # (Dawson's shotgun)
+             ('riptide_on_johnny', 10, 19, 90, '1E'))     # (Riptide's kiss: an ice monster)
 
 # The cut, in order. The music (MK track 20) runs under it from MUSIC_FROM: the title until the
 # song's first hit (15.8 s into it), the select and versus screens until its drums (21.07 s), then
@@ -74,26 +79,33 @@ SOUND_DUCK = 0.3        # the music's volume under a cut that plays its own soun
 
 
 CUTS = (('title', 0.0, 3.8), ('select', 11.0, 2.6), ('select', 20.3, 21.07 - 15.8 - 2.6),
-        # bars 0-11, the stages' deaths and a Vendetta, each once
-        AT('stage_larcen_sudden_scorpion', 16.53, 8, 6), AT('stage_blast_overkill_subzero', 13.12, 4, 3),
-        AT('vendetta_larcen_on_kano', 6.86, 4, 2), AT('stage_rax_overkill_raiden', 7.79, 4, 2),
-        AT('stage_dawson_sudden_kano', 40.90, 4, 2),
+        # bars 0-11: the versus screen's fight (the spear), the stages' deaths and EC's Vendettas on MK
+        # fighters, each once
+        AT('spear_scorpion', 1.59, 8, 3),
+        AT('stage_larcen_sudden_scorpion', 16.53, 8, 6), AT('vendetta_larcen_on_kano', 6.86, 4, 2),
+        AT('stage_rax_overkill_raiden', 7.79, 4, 2),
         AT('stage_jetta_sudden_scorpion', 15.60, 8, 1, sound=True),   # (its crash and the car's horn)
-        AT('stage_raven_sudden_sonya', 12.15, 4, 1), AT('stage_phantom_sudden_subzero', 20.80, 4, 2),
-        AT('stage_xavier_overkill_scorpion', 6.78, 4, 1), AT('stage_midknight_overkill_raiden', 17.22, 4, 2),
-        # bars 12-19 and 27-32, the fatalities, two bars each from where the move starts (each one's
-        # own wait after the stage darkens is left out), its blow on the second beat
-        AT('fatality_scorpion', 4.53, 8, 3), AT('fatality_subzero', 10.83, 8, 2),
-        AT('fatality_kano', 11.79, 8, 2), AT('fatality_raiden', 10.92, 8, 2),
+        AT('stage_xavier_overkill_scorpion', 6.78, 4, 1),
+        AT('vendetta_riptide_on_johnny', 8.25, 8, 5),                 # (the kiss, the lips, the ice)
+        AT('stage_midknight_overkill_raiden', 17.22, 4, 2),
+        # bars 12-19 and 27-31, the fatalities from where the move starts (each one's own wait after
+        # the stage darkens is left out), its blow on the second beat; Dawson's shotgun among them
+        AT('fatality_scorpion', 4.53, 8, 3), AT('fatality_subzero', 10.83, 6, 2),
+        AT('fatality_kano', 11.79, 6, 2), AT('fatality_raiden', 10.92, 6, 2),
+        AT('vendetta_dawson_on_subzero', 5.75, 6, 1),
         # bars 20-26, the song's roll call (a name on each bar's first beat): each one's special
         AT('moves_kano', 22.88, 4, 2), AT('moves_liukang', 22.49, 4, 2), AT('moves_raiden', 22.66, 4, 2),
-        AT('moves_johnny', 10.25, 4, 2), AT('spear_scorpion', 1.80, 4, 1), AT('moves_subzero', 19.16, 4, 2),
+        AT('moves_johnny', 10.25, 4, 2), AT('moves_scorpion', 35.25, 4, 3), AT('moves_subzero', 19.16, 4, 2),
         AT('moves_sonya', 10.18, 4, 2),
-        AT('fatality_johnny', 11.05, 8, 2), AT('fatality_sonya', 10.46, 8, 2), AT('fatality_liukang', 10.32, 8, 2),
-        # bars 33-35, the Pit
-        AT('pit_liukang', 8.37, 12, 1),
-        # bars 36-38 (the song's breakdown), Test Your Might: two bars' mash, the block breaking on bar 38
-        AT('tym_kano', 12.16, 12, 8),
+        AT('fatality_johnny', 11.05, 6, 2), AT('fatality_sonya', 10.46, 6, 2),
+        AT('stage_blast_overkill_subzero', 13.12, 4, 3), AT('stage_raven_sudden_sonya', 12.15, 4, 1),
+        AT('fatality_liukang', 10.32, 8, 2),
+        # bars 34-35, the Pit
+        AT('pit_liukang', 8.37, 8, 1),
+        # bars 36-39 (the song's breakdown), Test Your Might: two bars' mash, the block breaking on bar 38
+        AT('tym_kano', 12.16, 14, 8),
+        # the last kill: the boulder lands on the drop (bar 40)
+        AT('stage_dawson_sudden_kano', 41.0, 6, 2),
         ('title', 0.0, B(8)))
 
 
@@ -115,9 +127,11 @@ def jobs():
     for name, stage, loser, winner, kind in STAGES:
         j.append((f'stage_{name}', [PY + [T('dev', 'stagevideo.py'), stage, str(loser), str(winner), kind,
                                           '--tail', '900', '--out', os.path.join(CLIPS, f'stage_{name}.mp4')]]))
-    for name, winner, loser, gap in VENDETTAS:
-        j.append((f'vendetta_{name}', [PY + [T('lib', 'vendettacheck.py'), str(winner), str(loser), '--keep-block',
-                                             '--gap', str(gap), '--frames', '1800',
+    for name, winner, loser, gap, stage in VENDETTAS:
+        st = os.path.join(OUT, f'vendetta_{name}.state')      # (its own duel, made fresh: on its stage)
+        j.append((f'vendetta_{name}', [['rm', '-f', st],
+                                       PY + [T('lib', 'vendettacheck.py'), str(winner), str(loser), '--keep-block',
+                                             '--gap', str(gap), '--stage', stage, '--state', st, '--frames', '1800',
                                              '--video', os.path.join(CLIPS, f'vendetta_{name}.mp4')]]))
     sp = os.path.join(OUT, 'duel_spear.state')
     j.append(('spear_scorpion', [PY + [T('lib', 'duelstate.py'), '--p1', str(MK['scorpion']), '--p2', str(MK['subzero']),
