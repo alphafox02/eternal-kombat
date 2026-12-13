@@ -79,7 +79,15 @@ def stage(target, work):
     app = os.path.join(st, 'app')
     tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard', 'tools', 'data'], cwd=ROOT, check=True, capture_output=True,
                              text=True).stdout.split('\n')
-    for rel in [t for t in tracked if t] + list(FILES):
+    files = []
+    for rel in [t for t in tracked if t]:
+        if os.path.isdir(os.path.join(ROOT, rel)):        # a submodule (data/cinekills): its own tracked files
+            sub = subprocess.run(['git', 'ls-files'], cwd=os.path.join(ROOT, rel), check=True, capture_output=True,
+                                 text=True).stdout.split('\n')
+            files += [rel + '/' + s for s in sub if s]
+        else:
+            files.append(rel)
+    for rel in files + list(FILES):
         dst = os.path.join(app, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, rel), dst)

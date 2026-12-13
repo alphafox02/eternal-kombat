@@ -57,6 +57,15 @@ def main():
     print(f'fresh clone of {head[:10]} in {repo}')
     subprocess.run(['git', 'clone', '-q', ROOT, repo], check=True)
     subprocess.run(['git', '-C', repo, 'checkout', '-q', head], check=True)
+    for sub in git('config', '-f', '.gitmodules', '--get-regexp', r'\.path$').split('\n') if os.path.exists(
+            os.path.join(ROOT, '.gitmodules')) else ():
+        if sub:              # (data/cinekills: from this checkout's copy, at the commit HEAD names - offline)
+            key, path = sub.split()
+            name = key[len('submodule.'):-len('.path')]
+            subprocess.run(['git', '-C', repo, 'submodule', 'init', '-q', '--', path], check=True)
+            subprocess.run(['git', '-C', repo, 'config', f'submodule.{name}.url', os.path.join(ROOT, path)], check=True)
+            subprocess.run(['git', '-C', repo, '-c', 'protocol.file.allow=always', 'submodule', 'update', '-q', '--', path],
+                           check=True)
     for d in ('roms', 'bios'):
         src = os.path.realpath(os.path.join(ROOT, d))
         if os.path.isdir(src):

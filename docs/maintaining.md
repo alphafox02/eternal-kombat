@@ -15,6 +15,7 @@ in [notes/2026-11.md](notes/2026-11.md).)
 | `tools/dev/` | yes | developer tools: `verify_fresh.py`, `clean.py`, disassemblers, audits |
 | `tools/x32/` | yes | the 32X support's steps (run by `build.py --32x`) |
 | `data/` | yes | the numbers that rebuild MK's art and sounds from your MK disc (no art, no sound) |
+| `data/cinekills/` | submodule | the remade Cinekills: [eternal-kombat-cinekills](https://github.com/alphafox02/eternal-kombat-cinekills), AI-made pictures, no sound |
 | `docs/` | yes | the guides; `docs/research/` finished investigations; `docs/notes/` the lab notebook |
 | `roms/`, `bios/` | never | your own discs and the Sega CD BIOS |
 | `extracted/` | never | made by `prepare.py` from your discs |
@@ -24,7 +25,10 @@ Every tool has one line in [tools.md](tools.md) (`tools/checks/toolsdoccheck.py`
 
 ## Rules
 
-1. **One repository**, branch `main`; work on short branches merged into `main`.
+1. **One repository**, branch `main`; work on short branches merged into `main`. The one exception, the
+   remade Cinekills, is a repository of its own (`data/cinekills`, a submodule) so the movies stay apart
+   from the tools: the build works without it (EC's movies stay), and a change to a movie is a commit
+   there and the submodule pointer moved here.
 2. **Two discs in, the game out.** `prepare.py` then `build.py` need only the EC CD and MK CD images
    (and the Sega CD BIOS for the emulator checks). Nothing else on a machine may matter.
 3. **The gate**, before anything reaches `main`:
@@ -37,7 +41,11 @@ Every tool has one line in [tools.md](tools.md) (`tools/checks/toolsdoccheck.py`
    `main` moves only after all of them pass ([release.md](release.md) adds the rest for a release).
 4. **No game data in git:** discs, BIOS, extracted art and sound, save states, screenshots stay
    ignored (`.gitignore`). `data/` holds numbers only: recipes (which MK frame, where), timings,
-   palette references; the pictures and sounds always come from the player's own disc.
+   palette references; the pictures and sounds always come from the player's own disc. The Cinekills
+   submodule holds AI-made pictures, nothing of the game's: their sound is blank and the build fills
+   it from the player's EC disc (`tools/lib/mkcinekills.py`). They are made once, outside the build
+   (they can't be remade from the discs), and every version stays in that repository's history, so a
+   movie goes in only when it is final.
 5. **One home per tool**, one line in `docs/tools.md`; a tool nothing runs and no doc needs is
    deleted (git keeps it).
 6. **MIT** (`LICENSE`); every Python file starts with its SPDX tag (`tools/checks/licensecheck.py`).

@@ -139,6 +139,7 @@ def main():
                run('no free effect object: no freeze', PY + [T('poolcheck.py')]),
                run('every tool has its line in docs/tools.md', PY + [T('toolsdoccheck.py')]),
                run('every Python file has the MIT licence tag', PY + [T('licensecheck.py')]),
+               run("the Cinekills: data/cinekills/'s movies with EC's sound", PY + [T('cinekillcheck.py')]),
                run('data/mk_meta palettes from the disc (no save state)', PY + [T('mkcapmeta.py'), '--portable']),
                run("the recipes draw every pose the build reads", PY + [T('mkfromrecipes.py'), '--check']),
                run('select, fight and back again, twice (x32check without a 32X)', PY + [T('x32check.py'), '--only', 'no32x']),

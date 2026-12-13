@@ -60,6 +60,10 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
   then diamond; miss and the same block comes again.
 - The title says ETERNAL KOMBAT, and the menus play Eternal Champions' theme, then MK CD's
   Mortal Monday music.
+- **Remade Cinekills:** Eternal Champions' thirteen fatality movies, made again with AI video,
+  with the game's own sound. They live in their own repository,
+  [eternal-kombat-cinekills](https://github.com/alphafox02/eternal-kombat-cinekills) (`data/cinekills`,
+  a submodule); without it the build keeps the original movies.
 - **Optional, with a 32X** (`tools/build.py --32x`): the select screen shows MK CD's own portraits,
   drawn by the 32X; without one that disc plays the same. Experimental, tested in emulators only
   ([docs/32x.md](docs/32x.md)), so the standard build leaves it out.
@@ -101,6 +105,7 @@ Dark Side* (USA) and *Mortal Kombat* (USA) Sega CD discs as BIN/CUE (see
 into `roms/`, then:
 
 ```
+git clone --recurse-submodules https://github.com/alphafox02/eternal-kombat && cd eternal-kombat
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 python3 tools/checkinputs.py     # finds and checks your discs under roms/
 python3 tools/prepare.py         # MK's fighters, from your MK disc
@@ -203,6 +208,9 @@ Other rips (ISO + MP3/OGG/WAV, CHD) need converting to BIN/CUE first (a CHD with
 `chdman extractcd`), and archives (.7z, .zip, .rar) extracting; `tools/checkinputs.py` says
 whether what it found is the right dump. Nothing made from them (`extracted/`, `build/`) is ever committed: `.gitignore`
 keeps it out.
+
+The remade Cinekills in `data/cinekills` are AI-made pictures only: their sound is left blank, and the
+build takes it from your Eternal Champions disc.
 
 ## Setting up (Linux)
 
@@ -321,6 +329,8 @@ the commands.
 
 ## Licence
 
-MIT ([LICENSE](LICENSE)): the tools and data in this repository. The games they read are not included
-and stay their owners'. A fan project, not affiliated with or endorsed by the owners of *Mortal Kombat*
-or *Eternal Champions*; their names and trademarks belong to them.
+MIT ([LICENSE](LICENSE)): the tools and data in this repository. The remade Cinekills are a separate
+repository with its own README (free, non-commercial). The games they read are not included and stay
+their owners'. A fan project, not affiliated with or endorsed by the owners of *Mortal Kombat* or
+*Eternal Champions*; their names and trademarks belong to them. If you hold rights in anything here and
+want it changed or removed, please open an issue.

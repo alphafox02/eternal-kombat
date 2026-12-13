@@ -3420,6 +3420,14 @@ def test_your_might(ec, sources):
     print(f'        TYM.CO: LBA {fid}, {size} bytes; the hook at ${at:X} (GAME.CO)')
 
 
+@patch('cinekills', "The remade Cinekills (data/cinekills/, its own repository) with EC's sound from your disc; "
+                    "without them, EC's movies (tools/lib/mkcinekills.py)")
+def cinekills(ec, sources):
+    import mkcinekills
+    done = mkcinekills.install(ec)
+    print(f'        {len(done)} of {len(mkcinekills.ZK)} movies' + ('' if done else ' (no data/cinekills/: EC\'s stay)'))
+
+
 MUSIC_CALL = 0x60DE         # SUB.BIN: EC's music call, play track d0 repeated (BIOS MSCPLAYR)
 
 

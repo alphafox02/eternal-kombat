@@ -1,6 +1,7 @@
 # The launcher app, packaged on GitHub's machines (tools/launcher/package.py):
 # EternalKombat-x86_64.AppImage (Linux) and EternalKombat.exe (Windows).
-# No game data goes in: the player picks their own discs when the app runs.
+# No game data goes in: the player picks their own discs when the app runs. The remade Cinekills
+# (the data/cinekills submodule) go in silent: the build gives them EC's sound from the player's disc.
 #
 # Run by hand (Actions > Launcher > Run workflow): the two files are the run's artifacts.
 # Pushing a tag launcher-* also publishes them as a GitHub release.
@@ -21,6 +22,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true        # data/cinekills: the remade Cinekills (eternal-kombat-cinekills)
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -45,6 +47,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          submodules: true        # data/cinekills: the remade Cinekills (eternal-kombat-cinekills)
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

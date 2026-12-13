@@ -71,6 +71,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `ecprobe.py` | Record which sheet frames an EC fighter uses for each action, by playing the actions in a 2-player duel. |
 | `ecstage.py` | Eternal Champions CD stages: read, render and build NAME.BG / NAME.BGI. |
 | `mkstages.py` | MK CD's five other stages as EC stages in one stage mode (packed files, a dispatcher, each init's rest generated from MK's measured scroll bands), their tasks (MK's animations; MK's FIGHT! and FINISH HIM / HER as stage sprites; MK's FIGHT! voice), and the pick: an MK fighter's fight is on one of MK's six at random. |
+| `mkcinekills.py` | The remade Cinekills: EC's fatality movies ZK.1-13 replaced by the silent AI-made ones in data/cinekills/ (the eternal-kombat-cinekills submodule), each filled with its factory movie's sound read off your disc; without data/cinekills/, EC's own stay. |
 | `tym.py` | Test Your Might between Contest matches for an MK fighter (every third win): its screen (TYM.CO), the block, fighter and sound files, MK's music (track 23: the disc's 24, cdaudio.disc_track) and voices, and GAME.CO's hook. |
 | `stageinit.py` | A stage's init (SUB.BIN) moved after its file loads into its .BGI: bsr/bra out become jsr/jmp, branches re-aimed, its palette table with it. |
 | `ectitle.py` | The title screen's logo says ETERNAL KOMBAT: EC's own letters rearranged in the title picture's tiles (GAME.DAT) and four spare palette slots (GAME.CO); --preview, --measure (the plane's map, data/ec_title/). |
@@ -160,6 +161,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `teleportcheck.py` | Exercise Raiden's teleport and Scorpion's teleport punch on either side. |
 | `throwfinishcheck.py` | A throw that would win the match leaves the loser dazed on FINISH HIM (patches.throw_finish), not knocked out. |
 | `tintcheck.py` | Riptide's bubble on Kano: his palette fades to an even tint (no red slots, his own tint palettes, not Blade's) and his own colours come back. |
+| `cinekillcheck.py` | The built disc's Cinekills are data/cinekills/'s movies with EC's sound from your disc, byte for byte (each fits its factory movie); a movie not there leaves EC's own. |
 | `titlecheck.py` | The title screen and main menu say ETERNAL KOMBAT: plane B is ectitle.py's picture pixel for pixel, EC's everywhere else, with the glow's four reds in palette line 2. |
 | `toolsdoccheck.py` | Every tool has its line in docs/tools.md, and every tool named there exists. |
 | `versuscheck.py` | Reptile's versus portrait (patches.reptile_portrait): Sub-Zero's picture with his blues turned green, on either side; Shang's his own. |
