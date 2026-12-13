@@ -15,7 +15,7 @@ in [notes/2026-11.md](notes/2026-11.md).)
 | `tools/dev/` | yes | developer tools: `verify_fresh.py`, `clean.py`, disassemblers, audits |
 | `tools/x32/` | yes | the 32X support's steps (run by `build.py --32x`) |
 | `data/` | yes | the numbers that rebuild MK's art and sounds from your MK disc (no art, no sound) |
-| `data/cinekills/` | submodule | the remade Cinekills: [eternal-kombat-cinekills](https://github.com/alphafox02/eternal-kombat-cinekills), AI-made pictures, no sound |
+| `data/cinekills/` | submodule | the remade Cinekills: [eternal-kombat-cinekills](https://github.com/alphafox02/eternal-kombat-cinekills), AI-made videos with the sound left out |
 | `docs/` | yes | the guides; `docs/research/` finished investigations; `docs/notes/` the lab notebook |
 | `roms/`, `bios/` | never | your own discs and the Sega CD BIOS |
 | `extracted/` | never | made by `prepare.py` from your discs |
@@ -42,7 +42,7 @@ Every tool has one line in [tools.md](tools.md) (`tools/checks/toolsdoccheck.py`
 4. **No game data in git:** discs, BIOS, extracted art and sound, save states, screenshots stay
    ignored (`.gitignore`). `data/` holds numbers only: recipes (which MK frame, where), timings,
    palette references; the pictures and sounds always come from the player's own disc. The Cinekills
-   submodule holds AI-made pictures, nothing of the game's: their sound is blank and the build fills
+   submodule holds AI-made videos, nothing of the game's: their sound is blank and the build fills
    it from the player's EC disc (`tools/lib/mkcinekills.py`). They are made once, outside the build
    (they can't be remade from the discs), and every version stays in that repository's history, so a
    movie goes in only when it is final.

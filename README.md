@@ -209,7 +209,7 @@ Other rips (ISO + MP3/OGG/WAV, CHD) need converting to BIN/CUE first (a CHD with
 whether what it found is the right dump. Nothing made from them (`extracted/`, `build/`) is ever committed: `.gitignore`
 keeps it out.
 
-The remade Cinekills in `data/cinekills` are AI-made pictures only: their sound is left blank, and the
+The remade Cinekills in `data/cinekills` are finished AI-made videos with the sound left out: the
 build takes it from your Eternal Champions disc.
 
 ## Setting up (Linux)
