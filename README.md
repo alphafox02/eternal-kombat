@@ -63,7 +63,7 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
 - **Remade Cinekills:** Eternal Champions' thirteen fatality movies, made again with AI video,
   with the game's own sound. They live in their own repository,
   [eternal-kombat-cinekills](https://github.com/alphafox02/eternal-kombat-cinekills) (`data/cinekills`,
-  a submodule); without it the build keeps the original movies.
+  a submodule; stills there); without it the build keeps the original movies.
 - **Optional, with a 32X** (`tools/build.py --32x`): the select screen shows MK CD's own portraits,
   drawn by the 32X; without one that disc plays the same. Experimental, tested in emulators only
   ([docs/32x.md](docs/32x.md)), so the standard build leaves it out.
