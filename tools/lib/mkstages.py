@@ -568,7 +568,11 @@ def W(d, o):
 def card(text):
     """A stage card: the name on line 1 (centred), line 2 empty (MK's stages have no year)."""
     t = text.encode('latin-1')
-    return bytes([3 + len(t) + 1, (40 - len(t)) // 2, 12]) + t + b'\0' + bytes([15, 14]) + b'\0'
+    x = (40 - len(t)) // 2
+    line2 = bytes([15, 14]) + b'\0'
+    if b"'" in t:   # line 1's font has no apostrophe (a blank there); line 2's (one tile high, ASCII, the mark at
+        line2 = bytes([x + t.index(b"'"), 12]) + b"'\0"    # the tile's top) draws it in that blank, on line 1's top row
+    return bytes([3 + len(t) + 1, x, 12]) + t + b'\0' + line2
 
 
 # ---------------------------------------------------------------- SUB.BIN: the dispatcher and the pick
