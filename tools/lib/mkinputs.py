@@ -1560,9 +1560,31 @@ BLOCK_BIT, UP_BIT = 8, 0      # pad word: Z = MK Block ($100), Up = 1
 THROW_BIT = 9                 # pad word: Y ($200) (A $40, B $10, C $20, X $400, Start $80; dirs 1/2/4/8)
 # (calls, Scorpion frame (0 = keep), victim mode (0 own/frozen, 1 Scorpion art +
 # Scorpion's colours, 2 his own frame in black), victim frame); calls ~2 frames
+# His 8 frames 41:52-41:59 hold his capture's poses 0, 2, ... 14 (scorpion_full.pick: 8 of 15); the 7 between
+# (SCF_MORE) on frames of their own (43:2A-43:30, after extra_slots'): each of the rows that played 0, 2, 6, 8
+# and 10 is shared out over the poses up to the next, in MK's proportions - the rows' lengths as before, so the
+# sound and music stay where they were (2026-12; before: 0, 2, 6, 8, 10, then the full flame at once)
+SCF_MORE = (1, 3, 5, 7, 9, 11, 13)
+
+
+def scf_slot(k):
+    return 0x4152 + k // 2 if k % 2 == 0 else 0x4300 | (SCF_FIRST + SCF_MORE.index(k))
+
+
+SCF_FIRST = 18 + 24              # their first frame on sheet $43: BLADE_43_FRAMES + EXTRA_FRAMES (more_slots)
+
+
+def scf_pins():
+    return [('fatality', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for f, k in zip(more_slots('scorpion'), SCF_MORE)])]
+
+
 FATALITY_BLADE = [
-    (10, 0x4152, 0, 0), (14, 0x4153, 0, 0), (14, 0x4155, 0, 0), (10, 0x4156, 0, 0),   # mask off, skull
-    (6, 0x4157, 0, 0),                                                                 # leans in
+    (10, 0x4152, 0, 0),                                                                # his stance
+    (3, scf_slot(1), 0, 0), (3, 0x4153, 0, 0), (3, scf_slot(3), 0, 0), (3, 0x4154, 0, 0),   # mask off (MK: 6
+    (4, scf_slot(5), 0, 0), (12, 0x4155, 0, 0),                                        # frames a pose), skull
+    (3, scf_slot(7), 0, 0), (7, 0x4156, 0, 0),                                         # leans in
+    (1, scf_slot(9), 0, 0), (1, 0x4157, 0, 0), (2, scf_slot(11), 0, 0), (1, 0x4158, 0, 0),   # the flame comes
+    (1, scf_slot(13), 0, 0),                                                           # out of his mouth
     (6, 0x4159, 1, 0x415A), (8, 0x4159, 1, 0x415B), (8, 0x4159, 1, 0x415B),           # fire: burst, column
     (10, 0x4155, 2, 0),                                                                # charred
     (6, 0x4155, 1, 0x415C), (6, 0x4155, 1, 0x415E),                                   # ash
@@ -2181,7 +2203,13 @@ def r_fatal(a):
     a.w(0x4268, 0x00BE)                  # clr.w $BE(a0)
     a.w(0x08A8, 0x0000, 0x0101)          # bclr #0,$101(a0)
     a.label('f_nrq')
-    a.pcrel(0x49FA, 'fattab')            # lea fattab(pc),a4
+    if SCO_TAIL['off'] is not None:      # (in his .PL's tail: ext_block - his block is full)
+        a.w(0x2F08)                      # move.l a0,-(sp)
+        a.bccw(0x61, 'sco_tail')         # bsr sco_tail        a0 = the tail
+        a.w(0x49E8, SCO_TAIL['fattab'])  # lea fattab(a0),a4
+        a.w(0x205F)                      # movea.l (sp)+,a0
+    else:
+        a.pcrel(0x49FA, 'fattab')        # lea fattab(pc),a4
     a.w(0x342A, 0x001A)                  # move.w 26(a2),d2
     a.w(0xE74A)                          # lsl.w #3,d2
     a.w(0xD8C2)                          # adda.w d2,a4
@@ -2302,10 +2330,11 @@ def r_fatal(a):
     a.dbra(0, 'f_pl')
     a.w(0x3D7C, 0xFFFF, 0x982C)          # move.w #$FFFF,-$67D4(a6)  palette changed
     a.w(0x4E75)
-    a.label('fattab')
-    for row in FATALITY:
-        a.w(*row)
-    a.w(0, 0, 0, 0)
+    if SCO_TAIL['off'] is None:
+        a.label('fattab')
+        for row in FATALITY:
+            a.w(*row)
+        a.w(0, 0, 0, 0)
 
 
 def r_finish(a, full=True):
@@ -2633,6 +2662,9 @@ def ext_block():
         for mid in sorted(MK_SCRIPTS):
             tail += struct.pack('>HH', 4 * mid, SCO_TAIL['offs'][mid])
         tail += b'\xff\xff'
+        SCO_TAIL['fattab'] = len(tail)   # his fatality's timeline (r_fatal), 4 words a row, then a zero row
+        for row in FATALITY + [(0, 0, 0, 0)]:
+            tail += struct.pack('>4H', *row)
         SCO_TAIL['data'] = bytes(tail)
     a = Asm(0)
     raws = {}
@@ -3183,8 +3215,9 @@ def emit_flykick_stop(a):
 
 
 JUMP_POSES_CAP = {'mk_moves_raiden': 5}   # (Raiden, CHW.PL: 3.6 KB of room since sheet $45 went - his roll 5 poses,
-KD_FLOOR_N = {('mk_moves_kano', 'knockdown'): 1}   # floor poses (no .PL room for more: Kano's lying, 23, is
-                              # EC's landing art too - every slot showed it before, and he lay flat)
+KD_FLOOR_N = {}                 # floor poses by (fighter, action), where fewer than kd_plan's share. (Kano had just
+                              # his lying 23 - his .PL had no room - till each MK pose was stored once: now lying,
+                              # legs up, standing, as the others)
 KD_POSES_CAP = {'mk_moves_raiden': 8, 'mk_moves': 4}     # (Raiden: his knockdown 8 (JUMP_POSES_CAP); all of the roll's, the
                               #  knockdown's and the kick reaction hit_high's poses were 5 KB over)
 JUMP_MAX_POSES = 10            # roll poses a fighter's jump may take (free slots and .PL room)
@@ -3319,7 +3352,12 @@ def jump_up_plan(mk_dir):
 KD_FIGHTERS = (KANO_ID, JOHNNY_ID, LIUKANG_ID, 26, 20, SONYA_ID, 22, RAIDEN_ID)   # MK's knockdown driven
 KD_LOW = KD_FIGHTERS                # their drives (and tables) in the first victory room (VROOM, low_kd)
 KD_AIR_POSES, KD_FLOOR_POSES = 8, 5   # slots it may take
-KD_KNOCKDOWN_POSES = (2, 3)   # the knockdown's (air, floor): its slots drew one picture till scorpion_full.pick took
+KD_KNOCKDOWN_POSES = {None: (2, 3),  # the knockdown's (air, floor) by fighter (None: the rest; Scorpion's .PL is full).
+    'mk_moves_liukang': (12, 6), 'mk_moves_subzero': (12, 6), 'mk_moves_johnny': (12, 6),   # (MK's tumble: 17-23
+    'mk_moves_kano': (12, 6), 'mk_moves_raiden': (5, 3), 'mk_moves_sonya': (6, 4)}   # in the air, 6-10 on the floor;
+                              # most of the art is the sweep's fall's already. Raiden: KD_POSES_CAP; Sonya: more took
+                              # her sweep's slots) Before 2026-12 all (2, 3), for Scorpion's room. Its slots drew one
+                              # picture till scorpion_full.pick took
                               # the pins as poses - all 13 different were 7 KB over Scorpion's .PL, 8 still 3 KB, 6 1 KB;
                               # the air's include EC's flight pose (42:18: its art is there already); the sweep's as above
 KD_STATE = 0x1C                # EC's knockdown
@@ -3366,7 +3404,7 @@ def kd_plan(mk_dir, action='knockdown'):
     if action == 'swept':                # (after every other plan: the knockdown's, the kick's)
         taken |= {int(e.split('=')[0].replace(':', ''), 16) for e in kd_plan(mk_dir)[2] + kick_plan(mk_dir)[1]}
     free = _free_slots(mk_dir, taken)
-    n_air, n_floor = KD_KNOCKDOWN_POSES if action == 'knockdown' else (KD_AIR_POSES, KD_FLOOR_POSES)
+    n_air, n_floor = KD_KNOCKDOWN_POSES.get(mk_dir, KD_KNOCKDOWN_POSES[None]) if action == 'knockdown' else (KD_AIR_POSES, KD_FLOOR_POSES)
     n = min(n_air + n_floor, len(free), KD_POSES_CAP.get(mk_dir, 99))   # (fewer slots or room: the same share)
     na = max(2, round(n * n_air / (n_air + n_floor)))
     ka, kf = keep(tl_air, na), keep(tl_floor, KD_FLOOR_N.get((mk_dir, action), max(2, n - na)))
@@ -4980,6 +5018,8 @@ def emit_proj_test(a):
 # from his grab (capture frame 144), its pause before shortened to SZF_PAUSE.
 SZF_HIS = [1, 3, 5, 7, 10, 15, 23, 27]                 # his capture poses kept
 SZF_HIS_SLOTS = [0x4152 + k for k in range(8)]
+SZF_MORE = tuple(range(2, 44))   # more of his poses, each on a frame of its own (CAP_MORE): his walk in, the
+                                 # reach, the spine swinging in his hand as MK's (before: 8 of them)
 SZF_VIC = [8, 10, 12, 15, 17, 21, 26, 32]              # the loser's (corpse) poses kept
 SZF_VIC_SLOTS = [0x4140, 0x4141, 0x4142, 0x4143, 0x4144, 0x4145, 0x415A, 0x415B]
 SZF_MUSIC_LAG = 1.37          # s: the music asked for (after her death art's read) -> heard (the
@@ -5015,23 +5055,40 @@ SZF_BLEED = 12                # death frames that bleed: all (lying: it runs out
 SZF_FLOW = 2                  # calls (2 frames each) between spurts: a power of 2
 
 
+def szf_order():
+    from inputs import ROOT
+    d = os.path.join(ROOT, 'extracted', 'mk_moves_subzero', 'fatality', 'order.txt')
+    return [int(v) for v in open(d).read().split()]
+
+
+def szf_kept():
+    """His capture poses with a frame of their own: SZF_HIS, then SZF_MORE's his sampled timeline shows."""
+    shown = {max(szf_order()[t], 0) for t in range(SZF_FROM, SZF_TO, SZF_STEP)}
+    return list(SZF_HIS) + [k for k in sorted(set(SZF_MORE)) if k in shown and k not in SZF_HIS]
+
+
+def szf_slots():
+    return SZF_HIS_SLOTS + more_slots('subzero')
+
+
 def szf_table():
     """[(calls, his frame, victim mode, 0)] in Blade's numbering; victim mode
     = EC death frame + 1 (0: she keeps her own frame)."""
     from inputs import ROOT
     d = os.path.join(ROOT, 'extracted', 'mk_moves_subzero')
-    his = [int(v) for v in open(os.path.join(d, 'fatality', 'order.txt')).read().split()]
+    his = szf_order()
     vic = [int(v) for v in open(os.path.join(d, 'fatality_victim', 'order.txt')).read().split()]
     near = lambda k, keep: min(keep, key=lambda q: (abs(q - k), q))
+    kept, slots = szf_kept(), szf_slots()
     rows = [(SZF_PAUSE, 0, 0, 0)]                       # dark stage, she sways: his stance kept
     down = 0
     for t in range(SZF_FROM, SZF_TO, SZF_STEP):
-        h = SZF_HIS_SLOTS[SZF_HIS.index(near(his[t], SZF_HIS))]
+        h = slots[kept.index(his[t])] if his[t] in kept else SZF_HIS_SLOTS[SZF_HIS.index(near(his[t], SZF_HIS))]
         z = szf_zframe(vic[t])
         if vic[t] >= 32:                                # MK's body is down: EC's settles flat (8 -> 11)
             z = min(11, 8 + down // SZF_SETTLE)
             down += 1
-        k = SZF_HIS_SLOTS.index(h)
+        k = slots.index(h)
         row = (SZF_STEP // 2, h, 0 if vic[t] < 8 else 1 + z, k + 1 if SZF_HOFF()[k] != (0, 0) else 0)
         if rows and rows[-1][1:] == row[1:]:
             rows[-1] = (rows[-1][0] + row[0],) + row[1:]
@@ -5054,7 +5111,7 @@ SZF_HEAD_UP = 0               # px: the MK head blob's centre to its bottom (EC'
 
 
 def szf_head_offsets():
-    """[(dx, dy)] per held slot (SZF_HIS order): where MK's capture shows the
+    """[(dx, dy)] per held slot (szf_kept order): where MK's capture shows the
     head he holds, from his feet (EK scale); (0, 0) = no head shown yet."""
     import json
     from inputs import ROOT
@@ -5065,7 +5122,7 @@ def szf_head_offsets():
     oh = [int(v) for v in open(os.path.join(d, 'fatality', 'order.txt')).read().split()]
     ov = [int(v) for v in open(os.path.join(d, 'fatality_victim', 'order.txt')).read().split()]
     out = []
-    for p in SZF_HIS:
+    for p in szf_kept():
         blobs = []
         for t in (t for t, h in enumerate(oh) if h == p):
             m = vic[ov[t]].any(-1).copy()
@@ -5262,7 +5319,7 @@ SZF_TAIL = {}                 # 'off': his .PL tail offset, 'ztab': victim table
 
 
 def szf_pins():
-    return [('fatality_held', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for f, k in zip(SZF_HIS_SLOTS, SZF_HIS)])]
+    return [('fatality_held', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for f, k in zip(szf_slots(), szf_kept())])]
 
 
 _SZF_HOFF = []
@@ -5339,9 +5396,100 @@ def cap_near(F):
     return lambda k: min(F['poses'], key=lambda q: (abs(q - k), q))
 
 
+# More of MK's poses in a fatality, where the fighter's .PL has room: on top of its 8 (CAP_FATALS 'poses',
+# chosen by what they show), these capture poses each on a frame of its own, appended to sheet $43 after
+# extra_slots'. A capture pose kept shows itself; the rest show cap_near's pick as before. Chosen from the
+# whole capture drawn pose by pose (2026-12): not the poses an object draws part of (Raiden's bolts, his
+# burst: fxl; Sonya's kiss in flight; Kano's beating heart, his 8 / 10), nor a pose the sampled timeline
+# never reaches.
+CAP_MORE = {
+    'johnny': (1, 4) + tuple(range(8, 17)) + tuple(range(18, 54)) + tuple(range(55, 59)),   # the uppercut's
+              # follow-through, the blood dripping off his fist, his turn, and the sunglasses going on
+              # (before: 17 straight to 54)
+    'liukang': tuple(range(1, 122)),            # the cartwheel, the uppercut, his turn, the bow (MK's camera
+              # pans after her: CAP_PAN; the same picture moved is stored once)
+    'sonya': (1, 3, 5, 7, 9) + tuple(range(58, 65)),   # the wind-up to the kiss (every other: room), and her
+              # flip to the victory pose (before: none of it, 57 straight to 65)
+    'kano': (1, 4, 6),                          # his wind-up and the reach (8 / 10: the heart, an object)
+    'raiden': (2, 4, 7, 14),                    # his hat off, his turn, the bolt building, the hat back on
+              # (the poses between: room)
+}
+# MK's camera pans after a fighter (its floor's scroll at line 200, frame: value) in Liu Kang's fatality,
+# the one that pans: it follows the loser he sends flying. EC's floor doesn't move, so from the hit on
+# his poses take the pan back off (he stands where he landed, as on MK's floor) - her flight stays MK's
+# screen's (dx from his feet): on EC's she lands in view. Read with tools/capture/mkfatalpan.py.
+CAP_PAN = {'liukang': {0: 0, 86: 6, 90: 12, 94: 18, 97: 25, 147: 26, 150: 28, 152: 30, 156: 32, 158: 34, 160: 36,
+                       163: 38, 196: 40, 197: 41, 198: 43, 199: 45, 200: 47, 201: 49, 203: 51, 204: 53, 205: 55,
+                       206: 56, 208: 58, 209: 60, 210: 62, 213: 64, 214: 66, 215: 68, 216: 70, 217: 71, 219: 73,
+                       220: 75, 221: 77, 222: 79, 223: 81, 224: 83, 225: 85, 226: 86, 228: 88, 229: 90, 230: 92,
+                       232: 94, 233: 96, 234: 98, 236: 100, 237: 101, 238: 103, 239: 105, 240: 107, 241: 109,
+                       242: 111, 244: 113, 245: 115, 246: 116, 248: 118, 249: 120, 250: 122, 252: 124, 253: 126}}
+
+
+def cap_kept(key):
+    """The fatality's capture poses with a frame of their own: CAP_FATALS' 8, then CAP_MORE's that its
+    sampled timeline shows (each once)."""
+    F = CAP_FATALS[key]
+    more = CAP_MORE.get(key, ())
+    if not more:
+        return list(F['poses'])
+    his = cap_capture(key)[0]
+    shown = {max(his[t], 0) for t in range(F['frm'], F['to'], F['step'])}
+    return list(F['poses']) + [k for k in sorted(set(more)) if k in shown and k not in F['poses']]
+
+
+def cap_pan_dx(key):
+    """{capture pose: px his anchor moves left} - CAP_PAN's pan since the hit, at the pose's first showing."""
+    F, pan = CAP_FATALS[key], CAP_PAN.get(key)
+    if not pan:
+        return {}
+    his = cap_capture(key)[0]
+    at = lambda t: [v for f, v in sorted(pan.items()) if f <= t][-1]
+    out = {}
+    for t in range(F['frm'], F['to'], F['step']):
+        k = max(his[t], 0)
+        if t >= F['hit']:
+            out.setdefault(k, round(at(t) - at(F['hit'])))
+    return {k: v for k, v in out.items() if v}
+
+
+def more_slots(key):
+    """Sheet $43 frames for a fighter's fatality's added poses (CAP_MORE, SZF_MORE), after extra_slots';
+    key: his patches.Spec key (Reptile, on Sub-Zero's captures, has no fatality: none)."""
+    if key == 'scorpion':
+        mk_dir, n = 'mk_moves', len(SCF_MORE)
+        assert SCF_FIRST == BLADE_43_FRAMES + EXTRA_FRAMES_OF.get(mk_dir, EXTRA_FRAMES)
+    elif key == 'subzero':
+        mk_dir, n = 'mk_moves_subzero', len(szf_kept()) - 8
+    elif key in CAP_FATALS:
+        mk_dir, n = CAP_FATALS[key]['dir'], len(cap_kept(key)) - 8
+    else:
+        return []
+    first = BLADE_43_FRAMES + EXTRA_FRAMES_OF.get(mk_dir, EXTRA_FRAMES)
+    return [0x4300 | f for f in range(first, first + n)]
+
+
+def cap_slots(key):
+    return SZF_HIS_SLOTS + more_slots(key)
+
+
+def cap_slot(key):
+    """capture pose -> his frame (Blade numbering) in the fatality: its own; else, a pose or two after one
+    of CAP_MORE's (one left out for room: every other of a slow move), that one held; else cap_near's."""
+    F = CAP_FATALS[key]
+    kept, slots, near = cap_kept(key), cap_slots(key), cap_near(F)
+
+    def slot(k):
+        if k in kept:
+            return slots[kept.index(k)]
+        held = next((j for j in (k - 1, k - 2) if j in kept), None)     # (after one of the 8: as before)
+        return slots[kept.index(held)] if held in kept[8:] else SZF_HIS_SLOTS[F['poses'].index(near(k))]
+    return slot
+
+
 def cap_pins(key):
     return [('fatality_mk', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}'
-                             for f, k in zip(SZF_HIS_SLOTS, CAP_FATALS[key]['poses'])])]
+                             for f, k in zip(cap_slots(key), cap_kept(key))])]
 
 
 def jcf_pins():
@@ -5450,14 +5598,14 @@ def _burn_table(key):
     import mkburn
     F = CAP_FATALS[key]
     his, hers, *_ = cap_capture(key)
-    near = cap_near(F)
+    near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2)
     caps = mkburn.FIRE + mkburn.BONES
     slots = BURN_FIRE[:len(mkburn.FIRE)] + BURN_BONES
     kiss = kiss_path(key) if F.get('kiss') else {}
     rows = [(max(pause, 1), 0, 0, 0)]
     for t in range(F['frm'], F['to'], F['step']):
-        h = SZF_HIS_SLOTS[F['poses'].index(near(max(his[t], 0)))]
+        h = slot(max(his[t], 0))
         v = hers[t]
         fv = 0
         if t >= F['hit'] and v >= min(caps):
@@ -5482,11 +5630,11 @@ def cap_table(key):
         return _burn_table(key)
     his, hers, *_ = cap_capture(key)
     tops, heads = cap_track(key)
-    near = cap_near(F)
+    near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2) if F['hit_in_music'] else 0
     rows, down, hoff = [(max(pause, 1), 0, 0, 0)], 0, []
     for t in range(F['frm'], F['to'], F['step']):
-        h = SZF_HIS_SLOTS[F['poses'].index(near(max(his[t], 0)))]
+        h = slot(max(his[t], 0))
         top = tops[t]
         if t < F['hit'] or top is None:
             z = -1                                          # her own (dazed) frame
@@ -5501,7 +5649,8 @@ def cap_table(key):
             down += 1
         hv = 0
         if F.get('fxl'):                                    # the lightning piece of his pose + 1
-            k = near(max(his[t], 0))
+            k = max(his[t], 0)                              # (a kept pose shows itself: its own bolts)
+            k = k if k in cap_kept(key) else near(k)
             hv = F['fxl'].index(k) + 1 if k in F['fxl'] else 0
         elif heads[t] is not None:
             pos = (round(heads[t][0] * 1.08), round(heads[t][1] * 1.08) or -1)
@@ -5521,11 +5670,11 @@ def _fly_table(key):
     F = CAP_FATALS[key]
     his = cap_capture(key)[0]
     fly = cap_fly(key)
-    near = cap_near(F)
+    near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2) if F['hit_in_music'] else 0
     rows, hoff = [(max(pause, 1), 0, 0, 0)], []
     for t in range(F['frm'], F['to'], F['step']):
-        h = SZF_HIS_SLOTS[F['poses'].index(near(max(his[t], 0)))]
+        h = slot(max(his[t], 0))
         code, pos = fly[t]
         pv = 0
         if pos is not None:

@@ -29,7 +29,8 @@ class Spec:
 
 SCORPION = Spec(key='scorpion', name='SCORPION', host='SEN', host_id=22, mk_dir='mk_moves', ai='SEN.AI',
                 win=(0xCB84, b'   SENATOR\0', b'  SCORPION\0'), sheet_base=0x85,
-                aliases={}, exact=True, strip=True, blood=True, alt='p2')
+                aliases={}, exact=True, strip=True, blood=True, alt='p2',
+                extra=__import__('mkinputs').scf_pins())   # his fatality's in-between poses (mkinputs.FATALITY_BLADE)
 # Raiden: Chin Wo's slot (CHW, id 19, sheets from $72). First version: Blade's
 # moves and code with Raiden's MK poses - Blade's projectile is his lightning,
 # Blade's dash his torpedo. Actions not captured for him borrow these:
@@ -233,7 +234,8 @@ def use(spec):
             spec.extra.append(('swept', mkinputs.kd_plan(spec.mk_dir, 'swept')[2]))
         spec.scripts_art = True
     import mkinputs
-    scorpion_full.CFG.update(extra_frames=len(mkinputs.extra_slots(spec.mk_dir)))   # (sheet $43 grows)
+    scorpion_full.CFG.update(extra_frames=len(mkinputs.extra_slots(spec.mk_dir)) + len(mkinputs.more_slots(spec.key)),
+                             anchor_dx={'fatality_mk': mkinputs.cap_pan_dx(spec.key)} if spec.key in mkinputs.CAP_FATALS else {})   # (sheet $43 grows)
     scorpion_full.CFG.update(mk_dir=spec.mk_dir, aliases=spec.aliases, exact=spec.exact, strip=spec.strip,
                              extra=getattr(spec, 'extra', ()), colour_map=getattr(spec, 'colour_map', {}),
                              captures=getattr(spec, 'captures', {}),

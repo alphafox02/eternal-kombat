@@ -188,6 +188,7 @@ Captures and measurements on the user's MK disc that made `data/` (recipes, soun
 | `mkselectstate.py` | Make build/states/mk_select.state from a cold boot of the user's MK CD (US): the character-select screen every MK capture starts from (tools/capture/mkduelstate.py). |
 | `mksound_measure.py` | Measure what MK does with its sound chip and CD drive during each recording tools/lib/mksound_render.py reproduces, into data/mk_sound/NAME.json. |
 | `mksound_probe.py` | Find an MK disc sample in a recorded fatality WAV (research only). |
+| `mkfatalpan.py` | Read how MK CD's camera pans in a fatality (Liu Kang's follows the loser he sends flying): the floor's scroll per frame, for mkinputs.CAP_PAN. |
 | `mkspeared.py` | Capture the pose MK CD's fighters hold on Scorpion's spear (leaning back; Raiden stands), from Scorpion vs each fighter's duel state. |
 | `mkunclip.py` | MK captures whose frames ran off MK's screen, put back whole (data/mk_recipes, data/mk_meta). |
 | `mkvictim.py` | Capture the victim of MK CD's Sub-Zero spine rip (the headless body), indexed in his own palette, for his EC death art. |

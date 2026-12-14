@@ -97,6 +97,8 @@ def load_action(root, name):
         import mkspear
         poses = np.array([mkspear.strip_rope(p, a) for p, a in zip(poses, raw_anchors)])
     anchors = steady_anchors(name, raw_anchors)
+    for k, dx in CFG.get('anchor_dx', {}).get(name, {}).items():   # MK's camera panned: the pose where MK's floor
+        anchors[k][0] -= dx                                         # had it (mkinputs.cap_pan_dx)
     if name in KEEP_HEIGHT and name != 'torpedo':   # MK's height, but no higher than a frame reaches
         for k, a in enumerate(anchors):          # (MAX_UP above the anchor, scaled): else its top is cut
                                                  # (not Raiden's torpedo: his .PL has no room for more of it)
@@ -600,12 +602,13 @@ def spear_reach(pl, q, frame):
         pl[o:o + 2] = bytes((0x80, 0x80))
 
 
-# The game loads player 2's .PL at PRG-RAM $51800 (player 1's into Word RAM,
-# with more room). EC's own player-2 files prove the space: MID.PL (selectable,
-# 184160 bytes) and ECX.PL (the final boss, always the CPU = player 2, 187332).
-# (RAM.PL, 190718, would run past PRG-RAM's end at $51800, so it isn't proof.)
-# Growing past Blade's 166756 bytes moves every chunk after the art.
-MAX_PL = 188416                  # ECX.PL fills 92 CD sectors (188416 bytes)
+# The game loads player 2's .PL at PRG-RAM $51800 (player 1's at Word RAM's $81800: 196608 bytes to
+# $B17FF). The sub CPU sees PRG-RAM and Word RAM as one run of addresses: player 2's file can run on
+# past PRG-RAM's end into $80000-$817FF, which nothing uses in a fight - EC's own RAM.PL (Ramses,
+# 190718 bytes) loads there byte for byte (docs/research/engine_room_research.md). Until 2026-12 the cap
+# was ECX.PL's 92 sectors (188416), within PRG-RAM; at 196608 the art of a fatality's extra poses
+# (mkinputs.CAP_MORE) fits. Growing past Blade's 166756 bytes moves every chunk after the art.
+MAX_PL = 196608                  # player 2's $51800-$817FF (96 CD sectors), as player 1's area
 
 
 def splice(pl, blob, grow):

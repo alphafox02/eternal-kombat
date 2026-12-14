@@ -301,8 +301,10 @@ only (PicoDrive, ares): reports from a real 32X are welcome.
   MK shakes him. The flying rope reaches back to his hand, where MK's runs on behind him to the
   screen's edge. Scorpion's spear shows 8 of MK's 35 poses (his art memory is full). Thanatos's and the
   Dark Champion's poses on the rope were only previewed, not played.
-- **Fewer of MK's poses:** a knockdown shows about 5 of MK's (Scorpion 4; Kano lies flat without MK's
-  getting up), throws and projectile casts 6-11 of MK's ~25: the fighters' art memory is full.
+- **Fewer of MK's poses:** a knockdown shows 17-18 of MK's ~25 (Sonya 10, Raiden 8, Scorpion 4:
+  his art memory is full), throws and projectile casts 6-11 of MK's ~25. The fatalities show all of
+  MK's poses at their timing but Raiden's and Sonya's, which skip a few in-between ones for room.
+- **Sub-Zero's spine rip:** the loser's head is drawn a little above the spine's tip he holds.
 - **Blast's Vendetta** can't be done on an MK fighter yet: switched off. Where the tests land it (on
   Kano and Liu Kang) it now plays as on an EC fighter; it isn't tested on every MK fighter.
 - **Sonya's interrupted square wave** tumbles on an airborne hit, as in MK, but with Eternal

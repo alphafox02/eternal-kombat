@@ -276,7 +276,7 @@ def assign(host, overrides=None):
     return out
 
 
-MAX_PL = 188416                            # player 2's room (scorpion_full.MAX_PL: ECX.PL's own footprint)
+MAX_PL = 196608                            # player 2's room (scorpion_full.MAX_PL: to $817FF)
 
 
 def pose(img, anchor, lut, host=None):
