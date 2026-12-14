@@ -70,6 +70,8 @@ def main():
     ap.add_argument('--state', help='use this duel state instead of the cached one')
     ap.add_argument('--disc', help='use this disc instead of the standard build')
     ap.add_argument('--frames', type=int, default=900, help='frames to wait for the statistics')
+    ap.add_argument('--unlock', help="fighter ids to switch on for a new duel state (duelstate.py --unlock: 16 Thanatos,"
+                                     " then at 15 presses)")
     ap.add_argument('--trace', action='store_true', help="print the loser's frame word ($1A) as it changes")
     ap.add_argument('--save-at', type=int, help='save a state this many frames after the input (to --save)')
     ap.add_argument('--save', help='where --save-at saves')
@@ -85,6 +87,8 @@ def main():
                '--p1', str(p1), '--p2', str(p2), '--stage', a.stage, '--out', tmp]
         if a.disc:
             cmd += ['--disc', a.disc]
+        if a.unlock:
+            cmd += ['--unlock', a.unlock]
         subprocess.run(cmd, check=True)
         os.replace(tmp, state)
     c = scd.Core(audio=bool(a.video), saves=os.path.join(ROOT, 'build', 'shots', 'record-saves'))

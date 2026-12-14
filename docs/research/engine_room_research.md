@@ -324,7 +324,8 @@ picture did not change)
   20 Sub-Zero (Yappy), 22 Scorpion (the Senator), 26 Reptile (the Eternal Champion's second
   form).
 - The brief asked whether CHI, OWL and SNA are still free: **no**. No hidden slot is free.
-  Blast (23) is back. Thanatos (16) and the Dark Champion (25) are EC's own still.
+  Blast (23) is back. Thanatos (16) and the Dark Champion (25) are EC's own still. (Correction,
+  2026-12-14: Thanatos does have a Vendetta - his files are EXE.*, EXE.VC; docs/notes.)
 - So eight EC characters are displaced (nine slots), and MK's Goro is on MK's disc
   (`GORO.OBJ` 44,212 bytes, `GORO.SCH` 141,504) and not in the game.
 

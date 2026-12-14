@@ -187,11 +187,14 @@ def main():
                          + (['--verify-art'] if side == 0 and not mirror else [])))
     # EC Vendettas with per-victim poses (their MK slots were empty or a host's: hangs);
     # the build's own switch (--keep-block), to the final statistics
-    for name, w, l in (('Trident on Raiden', 4, 7), ('Midknight on Raiden', 5, 7), ('Blade on Sonya', 8, 16)):
+    for name, w, l, more in (('Trident on Raiden', 4, 7, []), ('Midknight on Raiden', 5, 7, []),
+                             ('Blade on Sonya', 8, 16, []), ('Blast on Sub-Zero', 14, 15, []),
+                             ('Thanatos on Kano', 15, 19, ['--unlock', '16', '--gap', '90'])):   # (unlocked: Kano at 19)
         for side in (0, 1):
             jobs.append((f'{name} (P{side + 1})',
                          PY + [T('vendettacheck.py'), str(w), str(l), '--keep-block', '--frames', '1800', '--state',
-                               os.path.join(checks, f'vendetta_{w}_{l}_{side}.state')] + (['--as-p2'] if side else [])))
+                               os.path.join(checks, f'vendetta_{w}_{l}_{side}.state')] + more
+                         + (['--as-p2'] if side else [])))
     for who in ('raiden', 'scorpion'):
         art = ['--verify-art'] if who == 'scorpion' else []         # (Scorpion: his frozen double's art)
         jobs.append((f'{who} teleport (P1)', PY + [T('teleportcheck.py'), who] + art))

@@ -7033,14 +7033,16 @@ def r_generic(a, scripts, fwd, back, hit, throw, sounds={}, leg=None, kick=None)
 #  Dawson's shot leaves the loser's own body lying in blood)
 # (Trident, Midknight: their .VC victim records for the MK slots were empty or a
 #  host's (patches.mk_victim_poses): Raiden hung, the others vanished; on all seven, both sides)
-VENDETTA_WINNERS = (4, 6, 7, 8, 10, 14, 21, 24)  # EC winners whose Vendetta plays right on an MK loser (Rax,
+VENDETTA_WINNERS = (4, 6, 7, 8, 10, 14, 21, 23, 24)  # EC winners whose Vendetta plays right on an MK loser (Rax,
                               #  Trident, Midknight, Xavier, Jetta: tools/lib/vendettacheck.py, compared with
-                              #  the same on Shadow; the death-art ones would draw an EC body)
+                              #  the same on Shadow; the death-art ones would draw an EC body). Blast (23) since
+                              #  2026-12: on all seven, both sides, held in his colours, EC's burnt remains
 VENDETTA_OK = 0x15F1B         # PLYR.CO: a byte per loser (id - 2): Vendettas allowed on him
 # ... and these too on an MK loser with death art of his own (tools/lib/mkdeath.py:
 # their Vendettas draw the loser from his slot's Z<xx>.BIN): Shadow, Larcen,
-# Slash, Blade, Ramses
-DEATH_ART_WINNERS = (2, 3, 5, 9, 15)
+# Slash, Blade, Ramses, Thanatos (EXE.VC: the scythe, the loser headless on his knees; he is
+# hidden - unlocked only - and needs ~90 px, not 40: the November survey missed his .VC)
+DEATH_ART_WINNERS = (2, 3, 5, 9, 15, 16)
 
 
 def emit_vendetta_ok(a, fid, pfx):

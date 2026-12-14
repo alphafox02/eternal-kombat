@@ -305,8 +305,6 @@ only (PicoDrive, ares): reports from a real 32X are welcome.
   his art memory is full), throws and projectile casts 6-11 of MK's ~25. The fatalities show all of
   MK's poses at their timing but Raiden's and Sonya's, which skip a few in-between ones for room.
 - **Sub-Zero's spine rip:** the loser's head is drawn a little above the spine's tip he holds.
-- **Blast's Vendetta** can't be done on an MK fighter yet: switched off. Where the tests land it (on
-  Kano and Liu Kang) it now plays as on an EC fighter; it isn't tested on every MK fighter.
 - **Sonya's interrupted square wave** tumbles on an airborne hit, as in MK, but with Eternal
   Champions' knockdown poses and trajectory.
 - **Raiden's fatality** uses an approximate blue tint and Eternal Champions' blood droplets rather
