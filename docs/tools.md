@@ -57,7 +57,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `pico.py` | PicoDrive (a Sega CD with a 32X) as scd.py's Core, for the 32X checks. |
 | `scd.py` | Minimal libretro front-end for Genesis Plus GX: Sega CD, scriptable. |
 | `vdp.py` | Read the Genesis VDP out of a Genesis Plus GX savestate and render it. |
-| `duelstate.py` | Make build/states/duel.state: a 2-player Duel (player 2 standing still), saved the moment player 1 can move. |
+| `duelstate.py` | Make build/states/duel.state: a 2-player Duel (player 2 standing still), saved the moment player 1 can move. `--stage` / `--mk-stage` / `--ec-stage chinwo|senator` put the fight on a stage. |
 | `cpuregs.py` | Both 68000s' registers, read from the Genesis Plus GX core itself (a debugging aid). |
 | `watchwrite.py` | Who writes a sub-CPU word? |
 
@@ -143,6 +143,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `menumusiccheck.py` | The menus left alone: the title (4 min 55 s, until EC's intro video) plays EC's song, then MK's Mortal Monday music (MK CD track 20); Controller Setup (7 min) EC's, MK's, then EC's again; never the fight cues (the disc's track 2). |
 | `pitcheck.py` | Does the Pit's fall work for every pairing? |
 | `stagepickcheck.py` | Which stage a fight is on, every case (bosses, EC vs EC, an MK fighter in the Contest, Duel and Tournament, the Duel's BACKGROUND SETTING, Reptile's match), running the built SUB.BIN's pick under unicorn. |
+| `restoredstagecheck.py` | EC's restored stages (Chin Wo's, the Senator's): a Duel on each (its card and music), its Overkill and Sudden Death on Shadow and on Kano to the round's end; Kano's Sudden Death on Riptide's ship; no sprite drawn from tile 0 in Chin Wo's Overkill (EC's striped box). |
 | `pitstartcheck.py` | Reptile's fight starts on the Pit's bottom (never a frame on the bridge with him there); a plain Pit fight stays on the bridge. |
 | `poolcheck.py` | No free effect object (patches.ec_object_pool): with EC's free count held at 0, fighters trade hits for 400 frames and the sub CPU and object list survive. |
 | `reptilecheck.py` | Reptile (fighter 26, MK's secret) in a duel against Kano on the Pit's bottom: his ice blast, slide and spear. |
@@ -219,7 +220,7 @@ For developers: disassembly, sprite and frame inspection, videos, audits, and `v
 | `pitvideo.py` | Record the Pit finisher (with sound): the uppercut off the bridge and the fall. |
 | `record.py` | Record a video (with sound) of the game from a savestate. |
 | `showcase.py` | Record a shareable clip of Scorpion's moves against Shadow (with sound). |
-| `stageaudit.py` | Every stage's round end, Overkill and Sudden Death with each MK fighter as the loser against Shadow: pictures only the MK loser's run draws, a different finisher, a frozen picture. |
+| `stageaudit.py` | Every stage's round end, Overkill and Sudden Death with each MK fighter as the loser against Shadow: pictures only the MK loser's run draws, a different finisher, a frozen picture. Stages by mode, and EC's restored ones by name (`--stages 1c,chinwo,senator`). |
 | `stagevideo.py` | Record a stage's Overkill or Sudden Death on an MK loser (the spot found by walking him along the stage), with sound. |
 | `throwcmp.py` | MK's throws beside ours: recorded with sound, each fighter's sprite box per frame, the victim's path, comparison sheets. |
 | `spearcmp.py` | MK's spear beside ours from the same distances (Scorpion on Sub-Zero, the Courtyard): recorded with sound, frame sheets and a side-by-side video. |

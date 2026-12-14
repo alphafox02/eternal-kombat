@@ -2273,6 +2273,7 @@ def mk_throw_arc(ec, sources):
 PIT_STAGE = 'SEN'                 # the Pit's files: the Senator's stage (his slot is Scorpion's): home of Scorpion
                                   # and Sub-Zero (Yappy's slot)
 PIT_MODE = 0x1F                   # its stage mode: the Senator's (its init in SUB.BIN becomes the Pit's)
+PIT_HEAD_END = None               # where the Pit's init head ends in SUB.BIN (pit_init_move)
 PIT_TEMPLATE, PIT_TEMPLATE_MODE = 'BST', 0x13   # built on Blast's stage (layers, bands, objects): its init,
                                   # patched as the Pit's, is moved (pit_init_move); Blast's own stays stock
 PIT_OFFSET = (-32, 0)             # art shift (MK's plane starts 32 px left of the bridge's end)
@@ -2545,6 +2546,8 @@ def pit_init_move(ec, work, bgi):
     room = min(x for x in inits.values() if x > inits[PIT_MODE]) - inits[PIT_MODE]
     assert len(head) <= room, f'the Pit init head: {len(head)} bytes, room {room}'
     ec.patch_file('SUB.BIN', at, head)
+    global PIT_HEAD_END
+    PIT_HEAD_END = inits[PIT_MODE] + len(head)    # (the rest of the place: the MK stages' dispatcher's data)
     bgi = bgi + bytes(rest_at - len(bgi)) + rest
     assert len(bgi) <= ecstage.BG_BASE - ecstage.BGI_BASE, f'the Pit BGI {len(bgi)} bytes runs into its BG'
     print(f'        its init: {len(head)} bytes in mode ${PIT_MODE:X}\'s place, {len(rest)} in its BGI (${rest_org:X})')

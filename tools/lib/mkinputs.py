@@ -7618,6 +7618,11 @@ def emit_kd_drive(a, tables=None, swept=None):
     a.w(0x3239); a.l(0x30000 - 0x7FF2)   # move.w frames.l,d1
     a.w(0x082D, 0x0000, 0x00F6)          # btst #0,$F6(a5)    in the air?
     a.bcc(0x67, 'kd_fl')
+    # a stage's Sudden Death: his picture held. (Riptide's loads RIP2.OD at $54000, 313 KB: over player 1's
+    # .PL from $81800 on; a new pose unpacked from it crashed the main CPU - Kano, flung overboard. EC's
+    # own losers hold their flight's one frame.)
+    a.w(0x0C6E, 0x0002, 0x1CD4)          # cmpi.w #2,$1CD4(a6)
+    a.bccw(0x67, 'kd_x')
     a.w(0x08D0, 0x0007)                  # bset #7,(a0)       (he has been in the air: +0's top bit)
     a.label('kd_air')
     a.w(0x4A50)                          # tst.w (a0)

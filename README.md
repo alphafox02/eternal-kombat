@@ -48,6 +48,10 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
   running) and half the time on the stage Eternal Champions picks. Two MK fighters fight on MK's
   stages, two Eternal Champions fighters on Eternal Champions' as before. In a Duel, BACKGROUND SETTING can still name any stage for anyone (PLAYER 2:
   player 2's home).
+- Eternal Champions' two stages whose owners' slots the MK fighters took are back: Chin Wo's Stone
+  Monkey Temple and the Senator's Washington DC, with their Overkills, Sudden Deaths and music (the
+  Senator's theme on a track of its own). Wherever Eternal Champions picks a stage at random (a Duel
+  set to RANDOM, the Tournament), 2 fights in 15 are on one of them.
 - The two casts are matched: an MK fighter's punches and kicks do MK's damage in MK's proportions
   (an uppercut three punches' worth), scaled so both casts deal about the same damage a second; and
   the computer playing an MK fighter throws his projectile (Scorpion his spear) about as often as
@@ -246,7 +250,7 @@ python3 tools/prepare.py                 # reads only your discs: no emulator, n
   measured once on the pinned emulator core; byte for byte the recordings that
   were made by playing MK: `tools/lib/mksound_render.py --check`).
 
-Two fresh setups build the same disc, byte for byte (all 24 tracks and the cue).
+Two fresh setups build the same disc, byte for byte (all 25 tracks and the cue).
 
 A step whose output is there (and whose inputs haven't changed) is skipped, so an
 interrupted run picks up where it stopped; `--list` shows the steps.

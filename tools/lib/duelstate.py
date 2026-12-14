@@ -42,11 +42,24 @@ def main():
                          "the MK stages' pick's (an MK fighter's fight is on it too)")
     ap.add_argument('--mk-stage', help="with an MK fighter in it, the fight is on this MK stage (mkstages.STAGES' "
                     "keys: courtyard, gates, shrine, pit, throne, lair): the pick's tables (SUB.BIN) all say it")
+    ap.add_argument('--ec-stage', help="the fight is on this restored EC stage (mkstages.RESTORED's keys: chinwo, "
+                    "senator), whoever fights: the pick is skipped (GAME's fight start goes straight on) and the "
+                    "dispatcher's variable says it")
     a = ap.parse_args()
     c = scd.Core(saves=os.path.join(ROOT, 'build', 'shots', 'duel-saves'))
     c.load(a.disc)
     c.load_state(os.path.join(ROOT, 'build', 'states', 'menu.state'))
-    if a.mk_stage or a.stage:
+    if a.ec_stage:
+        import mkstages, patches
+        keys = [k for k, _, _ in mkstages.STAGES]
+        table = b''.join((patches.PIT_MODE if k == 'pit' else mkstages.MODE).to_bytes(2, 'big') for k in keys) + \
+            bytes(mkstages.PACKED.index(k) if k in mkstages.PACKED else 0 for k in keys)
+        at = c.prg_ram().find(table, 0x6000, 0x14000)
+        assert at > 0, "the MK stages' pick tables aren't in SUB.BIN (an older build?)"
+        c.poke_prg(at - 6, bytes([mkstages.VARS.index(a.ec_stage)]))      # (sub_code's data: var, last, cur, mkmode)
+        c.poke_prg(mkstages.PICK_ENTRY, bytes.fromhex('4ef9') + mkstages.FIGHT_START.to_bytes(4, 'big'))
+        a.stage = mkstages.MODE
+    if (a.mk_stage or a.stage) and not a.ec_stage:
         # the pick (mkstages.py) puts an MK fighter's fight on a random MK stage: its tables all say
         # this one (an MK stage by key, or --stage's mode)
         import mkstages, patches

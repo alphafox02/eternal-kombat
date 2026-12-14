@@ -4,7 +4,7 @@
 
 Against an EC loser (Shadow) in the same scene: what the stage draws only for the MK loser. A
 striped block showed where Slash's stage draws its pterodactyl, only with Liu Kang beaten there.
-This runs, per stage (modes $11-$22) and loser, a deciding round with the loser nearly beaten
+This runs, per stage (modes $11-$22, and EC's restored stages chinwo and senator) and loser, a deciding round with the loser nearly beaten
 and the winner (Slash, or --winner, player 2) landing the last hit:
   - ko: where the fight starts;
   - overkill / sudden: at a spot where the reference loser triggers the stage's Overkill ($1CD4 = 1) /
@@ -30,7 +30,7 @@ P1, P2 = 0x2E188, 0x2E330
 LOSERS = {'shadow': 0, 'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'kano': 18,
           'johnny': 19}                               # select-grid presses (tools/lib/duelstate.py); shadow: the reference
 WINNER = 3                                            # Slash
-STAGES = range(0x11, 0x23)
+STAGES = list(range(0x11, 0x23)) + ['chinwo', 'senator']   # (EC's restored ones: mkstages.RESTORED)
 OUT = os.path.join(ROOT, 'build', 'shots', 'stageaudit')
 SPOTS = range(40, 960, 60)
 SPOTS_FINE = range(40, 960, 30)
@@ -42,12 +42,21 @@ def W(r, o):
     return int.from_bytes(r[o:o + 2], 'big')
 
 
+def tag(stage):
+    """A stage's name in the report: $mode, or a restored stage's key."""
+    return stage if isinstance(stage, str) else f'${stage:02X}'
+
+
+def fname(stage):
+    return stage if isinstance(stage, str) else f'{stage:02x}'
+
+
 def duel(disc, stage, grid, tmp, winner=None):
     winner = WINNER if winner is None else winner
-    st = os.path.join(tmp, f'duel_{stage:02x}_{grid}_{winner}.state')
+    st = os.path.join(tmp, f'duel_{fname(stage)}_{grid}_{winner}.state')
     if not os.path.exists(st):
         subprocess.run([sys.executable, '-P', '-E', os.path.join(ROOT, 'tools', 'lib', 'duelstate.py'), '--disc', disc,
-                        '--p1', str(grid), '--p2', str(winner), '--stage', f'{stage:X}', '--out', st],
+                        '--p1', str(grid), '--p2', str(winner), *(['--ec-stage', stage] if isinstance(stage, str) else ['--stage', f'{stage:X}']), '--out', st],
                        check=True, capture_output=True)
     return st
 
@@ -93,13 +102,14 @@ def finisher(disc, st, spot, side, frames=300):
 def find_spots(disc, st):
     """{1: (spot, side), 2: (spot, side)}: where the reference loser triggers each finisher."""
     out = {}
-    for side in (50, -50):
-        for spot in SPOTS:
-            fin = finisher(disc, st, spot, side)
-            if fin in (1, 2) and fin not in out:
-                out[fin] = (spot, side)
-            if len(out) == 2:
-                return out
+    for spots in (SPOTS, [s for s in SPOTS_FINE if s not in SPOTS]):   # (the fine ones if the coarse missed one:
+        for side in (50, -50):                                        #  Chin Wo's Overkill wants x $1D0-$1F0)
+            for spot in spots:
+                fin = finisher(disc, st, spot, side)
+                if fin in (1, 2) and fin not in out:
+                    out[fin] = (spot, side)
+                if len(out) == 2:
+                    return out
     return out
 
 
@@ -194,7 +204,8 @@ def sheet(pictures, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--disc', default=os.path.join(ROOT, 'build', 'Eternal Kombat', 'Eternal Kombat.cue'))
-    ap.add_argument('--stages', type=lambda v: [int(x, 16) for x in v.split(',')], default=list(STAGES))
+    ap.add_argument('--stages', type=lambda v: [x if x in ('chinwo', 'senator') else int(x, 16) for x in v.split(',')],
+                    default=list(STAGES))
     ap.add_argument('--losers', type=lambda v: v.split(','), default=[k for k in LOSERS if k != 'shadow'])
     ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--winner', type=int, default=WINNER,
@@ -206,19 +217,19 @@ def main():
         spot_jobs = {s: ex.submit(find_spots, a.disc, duel(a.disc, s, LOSERS['shadow'], tmp, a.winner)) for s in a.stages}
         spots = {s: f.result() for s, f in spot_jobs.items()}
         for s in a.stages:
-            print(f'stage ${s:02X}: overkill {spots[s].get(1)}, sudden death {spots[s].get(2)}', flush=True)
+            print(f'stage {tag(s)}: overkill {spots[s].get(1)}, sudden death {spots[s].get(2)}', flush=True)
         work = [(a.disc, s, w, tmp, spots[s], a.winner) for s in a.stages for w in ['shadow'] + a.losers]
         results = {}
         for stage, who, out in ex.map(job, work):
             results[stage, who] = out
-            print(f'  ${stage:02X} {who:9s} ' + ', '.join(f'{k}: finisher {v[0]}, {len(v[1])} pictures, still {v[2]}, map sprites {len(v[3])}'
+            print(f'  {tag(stage)} {who:9s} ' + ', '.join(f'{k}: finisher {v[0]}, {len(v[1])} pictures, still {v[2]}, map sprites {len(v[3])}'
                                                        for k, v in out.items()), flush=True)
     lines = ['# Stage audit: what stages draw for MK losers', '',
              f'Disc: `{os.path.relpath(a.disc, ROOT)}`. Reference loser: Shadow. Winner: grid {a.winner} (3: Slash).', '']
     flagged = 0
     for s in a.stages:
         ref = results[s, 'shadow']
-        lines += [f'## Stage ${s:02X}', '',
+        lines += [f'## Stage {tag(s)}', '',
                   f'Overkill at {spots[s].get(1)}, Sudden Death at {spots[s].get(2)} (spot, winner side).', '']
         for who in a.losers:
             for case, (fin, pics, worst, bad, *own) in results[s, who].items():
@@ -232,11 +243,11 @@ def main():
                 if worst >= FREEZE:
                     notes.append(f'STILL {worst} frames')
                 if bad:
-                    name = f'{s:02x}_{who}_{case}_maps.png'
+                    name = f'{fname(s)}_{who}_{case}_maps.png'
                     sheet([p for _, p in bad.values()], os.path.join(OUT, name))
                     notes.append(f'SPRITES FROM MAP DATA at frames {sorted(f for f, _ in bad.values())[:4]}: ![]({name})')
                 if new:
-                    name = f'{s:02x}_{who}_{case}.png'
+                    name = f'{fname(s)}_{who}_{case}.png'
                     sheet(new, os.path.join(OUT, name))
                     notes.append(f'{len(new)} pictures Shadow\'s run never drew: ![]({name})')
                 if notes and notes != [f'(at his own spot {own[0]})' if own else None]:

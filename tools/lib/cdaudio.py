@@ -23,7 +23,7 @@ MK_FATAL_TRACK = 13
 MK_FINISH_TRACK = 9
 MK_LOSE_TRACK = 10
 FATAL_TO_LOSE = 4.2           # s of track 13 (from INDEX 01: the 2 s pregap is skipped, as MK plays) before track 10
-JINGLE_TRACK = 24            # after STAGE_TRACKS and TYM_TRACK (as built; then move_cues_first)
+JINGLE_TRACK = 25            # after STAGE_TRACKS, TYM_TRACK and RESTORED_TRACKS (as built; then move_cues_first)
 JINGLE_PREGAP = 150          # sectors (2 s) of silence at its file's start (INDEX 01 00:02:00, as every track)
 JINGLE_GAP = 75               # sectors (1 s) of silence before each part
 # ... but 30 s after FINISH HIM's part 0: the CD plays on past a part's end, and a FINISH HIM left
@@ -323,6 +323,33 @@ def add_tym_track(cue, mk_cue):
     with open(cue, 'a', newline='\r\n') as o:
         for line in (f'FILE "{stem}" BINARY', f'  TRACK {TYM_TRACK:02d} AUDIO', '    INDEX 01 00:00:00'):
             o.write(line + '\n')
+
+
+# EC's tracks that ours replaced, for EC's stages that came back (mkstages.RESTORED): the Senator's theme
+# (EC 13, the Pit's music now: STAGE_MUSIC) as track 24, after TYM_TRACK. EC's file whole, its 2 s pregap too.
+RESTORED_TRACKS = {13: 24}    # EC's track -> ours
+
+
+def add_restored_tracks(cue, ec_cue):
+    """Append RESTORED_TRACKS (after add_tym_track): EC's files hard-linked (they never change)."""
+    from disc import parse_cue
+    ec = {t.number: t for t in parse_cue(ec_cue)}
+    name = os.path.splitext(os.path.basename(cue))[0]
+    for e, n in sorted(RESTORED_TRACKS.items(), key=lambda kv: kv[1]):
+        assert max(t.number for t in parse_cue(cue)) == n - 1, f'restored tracks: the disc should end at track {n - 1}'
+        stem = f'{name} (Track {n:02d}).bin'
+        dst = os.path.join(os.path.dirname(cue), stem)
+        if os.path.exists(dst):
+            os.remove(dst)
+        try:
+            os.link(ec[e].file, dst)
+        except OSError:
+            import shutil
+            shutil.copyfile(ec[e].file, dst)
+        with open(cue, 'a', newline='\r\n') as o:
+            for line in (f'FILE "{stem}" BINARY', f'  TRACK {n:02d} AUDIO', '    INDEX 00 00:00:00',
+                         '    INDEX 01 00:02:00'):
+                o.write(line + '\n')
 
 
 def add_stage_tracks(cue, mk_cue):

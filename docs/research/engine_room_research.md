@@ -482,6 +482,9 @@ slot-mates must be able to fight each other.
   into their `.BGI`. The Senator's stage finishers need `SEN.OC`, `SEN1.OD` and `SEN2.OD`;
   `SEN1.OD` now holds Sonya's death art (build log), which would need another file. Medium
   effort; no engine limit in the way.
+  **Done 2026-12-14** (docs/notes/2026-11.md, 'EC's two lost stages back'): both packed in mode
+  `$16`, the dispatcher's data moved after the Pit's init head, `SEN1.OD` swapped in for the
+  Senator's loads only, his theme as track 24.
 
 ## Question 5: anything else structural
 

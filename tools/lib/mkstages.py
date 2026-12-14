@@ -16,12 +16,19 @@ home - nothing else reaches it):
   - that rest (body_code) is generated: one layer object per scroll band MK's camera has
     (data/mk_stages/<stage>.json, measured: each band at MK's rate, its art MK's plane rows
     unwrapped from where MK's camera starts), the floor line, the camera's start, the palette.
+EC's two stages the roster left out (RESTORED: Chin Wo's, whose mode this is, and the Senator's, whose mode
+is the Pit's) are packed after MK's five, from EC's own files and init (restored_stage): the dispatcher's
+records 5 and 6. The dispatcher's code fills mode $16's init's place; its data (records, cards, the
+pick's tables) go after the Pit's init head in mode $1F's (patches.PIT_HEAD_END).
 
 Which stage (pick_code: GAME starts every fight with jmp $6C98, d0 = the stage mode it chose;
 that entry jumps here first):
   - the bosses' arenas (modes $11, $12) stay;
   - two EC fighters: EC's choice, except an MK stage (the Pit: an MK fighter's slot's home, from
-    the Duel's RANDOM background) - then EC's own random stage (the Tournament's list);
+    the Duel's RANDOM background) - then EC's own random stage (the Tournament's list) or a restored
+    one;
+  - where EC chose an EC stage at random (a Duel set to RANDOM, the Tournament), 2 in 15 a restored
+    stage instead (the list's 13 and the 2: ecx);
   - an MK fighter against an EC one: in the Contest, the EC opponent's home (his Overkill and Sudden
     Death on the MK fighter); in a Duel or the Tournament, half the fights on the stage EC chose, half on
     one of MK's six; two MK fighters: one of MK's six at random
@@ -42,6 +49,11 @@ STAGES = (   # MK CD's 2-player order: (key, card, MK track)
     ('lair', "GORO'S LAIR", 3),
 )
 PACKED = tuple(k for k, _, _ in STAGES if k != 'pit')
+# EC's two stages our roster had left out (their owners' slots are Raiden's and Scorpion's): packed
+# after MK's, their stock files and init (EC's own, moved into its .BGI): key -> (their stock stage
+# mode, files, the stock BG slot). They come up where EC picks a stage at random (restored_pick).
+RESTORED = {'chinwo': (0x16, 'JET', 0x0C), 'senator': (0x1F, 'SEN', 0x0E)}
+VARS = PACKED + tuple(RESTORED)   # the dispatcher's records, by its variable 'var'
 MODE = 0x16                       # Chin Wo's stage mode: the packed stages'
 HOST = 'JET'                      # its files (JET.BG / .BGI) and template
 HOST_FILES = (0x25, 0x26)         # their file ids (BG, BGI)
@@ -249,6 +261,90 @@ def init_info(key, layers, cam, template_sub):
     return dict(mode=MODE, init=host['init'], files=host['files'], objects=objs, descriptors=host['descriptors'][:1],
                 bgi_refs=host['bgi_refs'][:1], sheets=host['sheets'], palette=host['palette'],
                 camera=(0, 0, hi - lo, 0), bg_file=host['bg_file'], bgi_file=host['bgi_file'])
+
+
+FILE_LOAD = 0x6CC6                # SUB.BIN: load file d0 to -$6E70(a6) (a stage finisher's files)
+SEN_OD = 0x79                     # SEN1.OD's file id: the Senator's stage's finisher data; mkdeath writes Sonya's
+                                  # death art there (the slot's own Z file is shared): see restored_stage
+
+
+def restored_stage(key, ec, stock):
+    """One of EC's left-out stages (RESTORED) for the dispatcher: (BG, BGI, record, extra). The stage's own
+    files, and its init's head (camera, files, BG slot: the dispatcher does those, as for MK's) checked
+    against the dispatcher's; its body moved to the BGI's end (stageinit.relocate). The Senator's head
+    clears the round-restart bit ($AB7 bit 5) where the others test it: so does his body's start.
+    The Senator's finishers load SEN1.OD (file SEN_OD), whose place on the disc is Sonya's death art now:
+    his loads go through a routine that points the file's entry at his data (in the BG pack: extra) for
+    that load, then back."""
+    import ecstage, stageinit, capstone
+    mode, files, slot = RESTORED[key]
+    inits = ecstage.stage_inits(stock)
+    init = inits[mode]
+    nxt = min(x for x in inits.values() if x > init)
+    sp = stageinit.split(stock, init, nxt)
+    head = [t for _, _, t in sp['head']]
+    assert head[0] == 'jsr $e00e.l' and head[1].startswith('bsr.w') and head[2].endswith('#$5, $ab7(a6)'), head
+    camera = [W(stock, sp['head'][0][0] - 0x6000 + 6 + 2 * k) for k in range(4)]
+    names = ecstage.file_list(stock)
+    loads = stock[sp['head'][-1][0] - 0x6000 + 4:sp['body'] - 0x6000]
+    want = b''.join(bytes.fromhex('303c') + names.index(f'{files}.{e}').to_bytes(2, 'big') + bytes.fromhex('2d7c')
+                    + dest.to_bytes(4, 'big') + bytes.fromhex('91904eb9000065c842ae9190')
+                    for e, dest in (('BG', 0x37000), ('BGI', 0x34000)))
+    want += bytes.fromhex('303c') + slot.to_bytes(2, 'big') + bytes.fromhex('4eb90000def8303c000a4eb90000c0fa')
+    assert loads == want, f'{key}: its init\'s loads aren\'t as the dispatcher\'s'
+    clears = head[2].startswith('bclr')
+    bg = ec.read_file(f'{files}.BG') if files == HOST else stock_file(f'{files}.BG')
+    bgi = bytearray(ec.read_file(f'{files}.BGI') if files == HOST else stock_file(f'{files}.BGI'))
+    bgi += bytes(-len(bgi) % 2)
+    entry = ecstage.BGI_BASE + len(bgi)
+    body, _ = stageinit.relocate(stock, init, nxt, entry + (6 if clears else 0))
+    if clears:
+        bgi += bytes.fromhex('08ae00050ab7')                  # bclr #5,$AB7(a6)
+    bgi += body
+    extra, fix = b'', None
+    if key == 'senator':
+        extra = stock_file('SEN1.OD')
+        helper = ecstage.BGI_BASE + len(bgi)
+        ft = (FILE_TABLE + 8 * SEN_OD).to_bytes(4, 'big'), (FILE_TABLE + 8 * SEN_OD + 4).to_bytes(4, 'big')
+        code = (bytes.fromhex('2f39') + ft[0] + bytes.fromhex('2f39') + ft[1]          # the entry kept
+                + bytes.fromhex('23fc') + bytes(4) + ft[0] + bytes.fromhex('23fc') + bytes(4) + ft[1]   # his data's
+                + bytes.fromhex('303c') + SEN_OD.to_bytes(2, 'big') + bytes.fromhex('4eb9') + FILE_LOAD.to_bytes(4, 'big')
+                + bytes.fromhex('42ae9190') + bytes.fromhex('23df') + ft[1] + bytes.fromhex('23df') + ft[0]
+                + bytes.fromhex('4e75'))
+        fix = (len(bgi) + 14, len(bgi) + 24)                  # (where his data's sector and sectors go)
+        n = 0
+        for k in range(0, len(bgi) - 22, 2):
+            b = bgi[k:k + 22]
+            if (b[:4] == bytes.fromhex('303c') + SEN_OD.to_bytes(2, 'big') and b[4:6] == bytes.fromhex('2d7c')
+                    and b[10:18] == bytes.fromhex('91904eb9') + FILE_LOAD.to_bytes(4, 'big') and b[18:] == bytes.fromhex('42ae9190')):
+                bgi[k:k + 22] = b[4:12] + bytes.fromhex('4eb9') + helper.to_bytes(4, 'big') + bytes.fromhex('4e71') * 4
+                n += 1
+        assert n == 2, f'the Senator\'s stage: {n} loads of SEN1.OD (2 in EC\'s)'
+        oc = ec.read_file('SEN.OC')
+        assert bytes.fromhex('303c') + SEN_OD.to_bytes(2, 'big') not in oc, 'SEN.OC loads SEN1.OD itself'
+        bgi += code
+    assert len(bgi) <= ecstage.BG_BASE - ecstage.BGI_BASE, f'{key}: BGI {len(bgi)} bytes'
+    assert len(bg) <= 0x43000 - ecstage.BG_BASE, f'{key}: BG {len(bg)} bytes'
+    card_at = W(stock, CARDS - 0x6000 + 4 * (mode - 0x11)) << 16 | W(stock, CARDS - 0x6000 + 4 * (mode - 0x11) + 2)
+    o = card_at - 0x6000
+    n1 = stock[o]
+    n2 = stock.index(b'\0', o + n1 + 2) + 1 - (o + n1)
+    ids = [W(stock, MUSIC_IDS - 0x6000 + 2 * i) for i in range(18)]
+    track = W(stock, MUSIC_TRACKS - 0x6000 + 2 * ids.index(mode))
+    import cdaudio
+    track = cdaudio.RESTORED_TRACKS.get(track, track)
+    rec = dict(camera=camera, entry=entry, track=track, slot=slot, card=bytes(stock[o:o + n1 + n2]))
+    return bytes(bg), bytes(bgi), rec, extra, fix
+
+
+def stock_file(name):
+    if name not in _HOST:
+        from disc import Disc
+        from inputs import require
+        d = Disc(require('ec_us').cue)
+        _HOST[name] = d.read_file(name)
+        d.close()
+    return _HOST[name]
 
 
 _HOST = {}
@@ -581,6 +677,11 @@ REC = 36                          # a packed stage's record: camera (4 words), B
 MK_TRACK_EC = {4: 13, 3: 20, 6: 21, 7: 22}   # MK CD track -> ours (13: the Pit's, cdaudio.STAGE_MUSIC;
                                   # 20-22: cdaudio.STAGE_TRACKS)
 SHADOW_SITES = (0xB442, 0xB4DA)   # SUB.BIN: each fighter's shadow (patches.pit_no_shadows' jsr)
+# SUB.BIN's sprite table builder ($10180): each piece's last two words (attr, x) at these, one loop each
+# (move.w (a1)+,(a2)+; move.w d0,(a2)+): bsr satfix, which leaves out a piece drawn from tile 0 -
+# EC's own glitch, a striped box for two frames where Chin Wo's stage's Overkill flash starts
+SAT_SITES = (0x10246, 0x1033A)
+SAT_WORDS = bytes.fromhex('34d934c0')
 EC_RANDOM = 0x18A98 - 0x14000     # GAME.CO: the Tournament's random stage list (a word per pick, 0 = none)
 # Which game a fight is in: each of GAME's fight starts puts its own return address in $143C(a6)
 # just before jmp $6C98 (lea ret(pc),a0; move.l a0,$143C(a6)). ($1438 is no game: 7 one player,
@@ -589,9 +690,10 @@ CONTEST_RET, DUEL_RET, TOURNAMENT_RET = 0x149B6, 0x14DA6, 0x18A52
 FIGHT_CALL = bytes.fromhex('41fa000c2d48143c4ef900006c98')   # (the 14 bytes before each return)
 
 
-def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
-    """The code and data in mode $16's init's place (org): init16 (the dispatcher), pick, shadow.
-    recs: per packed stage, dict camera, bg (sector, sectors), bgi (..), entry, track, slot."""
+def sub_code(org, room, org2, room2, recs, mk_slots, reptile_slot, pit_mode, ec_stages):
+    """The code in mode $16's init's place (org, room bytes): init16 (the dispatcher), pick, shadow; their
+    data in the room the Pit's init head leaves in mode $1F's place (org2, room2: patches.pit_init_move).
+    recs: per VARS key, dict camera, bg (sector, sectors), bgi (..), entry, card (its bytes), track, slot."""
     import mkinputs
     a = mkinputs.Asm(org)
     lab = lambda n: org + a.labels[n]
@@ -646,10 +748,12 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
     a.w(0x4A42)                                           # tst.w d2
     a.bcc(0x66, 'mk')                                     # bne.s mk
     a.w(0x0C43, pit_mode); a.bcc(0x67, 'ecrand')          # two EC fighters on an MK stage:
-    a.w(0x0C43, MODE); a.bccw(0x66, 'out')                #  EC's own random stage instead
-    a.label('ecrand')
-    a.w(0x7200, 0x7400 | (len(ec_stages) - 1))            # moveq #0,d1 ; moveq #n-1,d2
+    a.w(0x0C43, MODE); a.bccw(0x66, 'ecx')                #  EC's own random stage instead (else EC's: ecx)
+    a.label('ecrand')                                     # (EC's list, then the restored stages)
+    a.w(0x7200, 0x7400 | (len(ec_stages) + len(RESTORED) - 1))   # moveq #0,d1 ; moveq #n-1,d2
     a.jsr(0x6C68)                                         # random d1..d2 -> d0
+    a.w(0x0C40, len(ec_stages))                           # cmpi.w #len(eclist),d0
+    a.bccw(0x6C, 'extra')                                 # bge.w extra        a restored stage
     a.pcrel(0x41FA, 'eclist')                             # lea eclist(pc),a0
     a.w(0xD040, 0x3630, 0x0000)                           # add.w d0,d0 ; move.w (a0,d0.w),d3
     a.bccw(0x60, 'out')
@@ -688,7 +792,7 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
     a.w(0x0C43, MODE)                                     # cmpi.w #$16,d3       EC's choice, if it's an EC
     a.bcc(0x67, 'mkrand')                                 #  stage (not the MK stages' own mode ...
     a.w(0x0C43, pit_mode)                                 # cmpi.w #pit,d3        ... nor the Pit)
-    a.bcc(0x66, 'out')
+    a.bccw(0x66, 'ecx')
     a.label('mkrand')
     a.w(0x7200, 0x7400 | (len(STAGES) - 1))               # moveq #0,d1 ; moveq #5,d2
     a.jsr(0x6C68)
@@ -701,18 +805,61 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
     a.pcrel(0x41FA, 'mkvar')                              # lea mkvar(pc),a0
     a.w(0x1230, 0x0000)                                   # move.b (a0,d0.w),d1
     a.w(0x13C1); fix.append((len(a.out), 'var')); a.l(0)    # move.b d1,var
+    a.bcc(0x60, 'out')
+    # ecx: EC's choice of an EC stage. Where EC chose at random (a Duel set to RANDOM, the Tournament),
+    # one of its list or a restored stage, as ecrand: those keep EC's choice (2 in 15 a restored stage)
+    a.label('ecx')
+    a.w(0x0C6E, TOURNAMENT_RET & 0xFFFF, 0x143E)        # cmpi.w #tournament,$143E(a6)
+    a.bcc(0x67, 'coin')
+    a.w(0x0C6E, DUEL_RET & 0xFFFF, 0x143E)              # cmpi.w #duel,$143E(a6)
+    a.bcc(0x66, 'out')
+    a.w(0x4A2E, 0x1CFC)                                   # tst.b $1CFC(a6)      RANDOM
+    a.bcc(0x66, 'out')
+    a.label('coin')
+    a.w(0x7200, 0x7400 | (len(ec_stages) + len(RESTORED) - 1))   # moveq #0,d1 ; moveq #n-1,d2
+    a.jsr(0x6C68)
+    a.w(0x0C40, len(ec_stages))                           # cmpi.w #len(eclist),d0
+    a.bcc(0x6D, 'out')                                    # blt.s out            EC's own
+    a.label('extra')                                      # d0 - len(eclist): which restored stage
+    a.w(0x0440, len(ec_stages))                           # subi.w #len(eclist),d0
+    a.w(0x5040 | (len(PACKED) & 7) << 9)                  # addq.w #len(PACKED),d0   its record
+    a.w(0x13C0); fix.append((len(a.out), 'var')); a.l(0)    # move.b d0,var
+    a.w(0x363C, MODE)                                     # move.w #MODE,d3
     a.label('out')
     a.w(0x3003)                                           # move.w d3,d0
     a.w(0x4CDF, 0x030E)                                   # movem.l (sp)+,d1-d3/a0-a1
     a.jmp(FIGHT_START)
-    # shadow: Z (no shadow) on stage $18 (EC's own rule), the Pit and the packed stages
+    # shadow: Z (no shadow) on stage $18 (EC's own rule), the Pit and MK's packed stages (EC's
+    # restored ones have them, as EC's)
     a.label('shadow')
     a.w(0x0C6E, 0x18, 0x0AB2); a.bcc(0x67, 'sh_done')
     a.w(0x0C6E, pit_mode, 0x0AB2); a.bcc(0x67, 'sh_done')
-    a.w(0x0C6E, MODE, 0x0AB2)
+    a.w(0x0C6E, MODE, 0x0AB2); a.bcc(0x66, 'sh_done')
+    a.w(0x0C39, len(PACKED)); fix.append((len(a.out), 'var')); a.l(0)   # cmpi.b #len(PACKED),var
+    a.bcc(0x64, 'sh_ec')                                  # bhs.s: a restored stage
+    a.w(0x003C, 0x0004)                                   # ori #4,ccr          Z: no shadow
+    a.w(0x4E75)
+    a.label('sh_ec')
+    a.w(0x023C, 0x00FB)                                   # andi #$FB,ccr       not Z
     a.label('sh_done')
     a.w(0x4E75)
-    # data
+    # satfix: a sprite piece's attr and x into the table (SAT_SITES); one from tile 0 is left out, as the
+    # builder's own skip does (not at x 0: a mask). d1 is free at both sites.
+    a.label('satfix')
+    a.w(0x3219)                                           # move.w (a1)+,d1     attr
+    a.w(0x34C1)                                           # move.w d1,(a2)+
+    a.w(0x34C0)                                           # move.w d0,(a2)+     x
+    a.w(0x0241, 0x07FF); a.bcc(0x66, 'sf_ok')             # andi.w #$7FF,d1; bne.s  a tile
+    a.w(0x3200)                                           # move.w d0,d1
+    a.w(0x0241, 0x01FF); a.bcc(0x67, 'sf_ok')             # andi.w #$1FF,d1; beq.s  x 0: a mask
+    a.w(0x518A)                                           # subq.l #8,a2        the piece left out
+    a.w(0x5244)                                           # addq.w #1,d4        (its place in the table)
+    a.label('sf_ok')
+    a.w(0x4E75)
+    code_len = len(a.out)
+    assert code_len <= room, f'the dispatcher and pick: {code_len} bytes, room {room}'
+    # data: in the Pit's mode's place (pc-relative from the code: a long way, in reach)
+    a.out += bytes(org2 - org - len(a.out))
     a.label('var'); a.out += b'\0'
     a.label('last'); a.out += b'\xff'
     a.label('cur'); a.l(0)
@@ -721,20 +868,19 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
         a.w(pit_mode if k == 'pit' else MODE)
     a.label('mkvar')
     for k, _, _ in STAGES:
-        a.out += bytes([PACKED.index(k) if k in PACKED else 0])
+        a.out += bytes([VARS.index(k) if k in PACKED else 0])
     if len(a.out) & 1:
         a.out += b'\0'
     a.label('eclist')
     a.w(*ec_stages)
-    a.label('cards')
     card_at = {}
-    for k, text in cards.items():
+    for k in VARS:
         card_at[k] = len(a.out)
-        a.out += card(text)
+        a.out += recs[k]['card']
     if len(a.out) & 1:
         a.out += b'\0'
     a.label('recs')
-    for k in PACKED:
+    for k in VARS:
         r = recs[k]
         a.w(*r['camera'])
         a.l(r['bg'][0]); a.l(r['bg'][1]); a.l(r['bgi'][0]); a.l(r['bgi'][1])
@@ -743,14 +889,17 @@ def sub_code(org, recs, cards, mk_slots, reptile_slot, pit_mode, ec_stages):
     for at, name in fix:
         base, _, plus = name.partition('+')
         out[at:at + 4] = (org + a.labels[base] + int(plus or 0)).to_bytes(4, 'big')
-    return bytes(out), {n: org + o for n, o in a.labels.items()}
+    data = bytes(out[org2 - org:])
+    assert len(data) <= room2, f'the dispatcher\'s data: {len(data)} bytes, room {room2}'
+    return bytes(out[:code_len]), data, {n: org + o for n, o in a.labels.items()}
 
 
 MUSIC_INDEX = None                # mode $16's place in SUB's stage music list (patch() finds it)
 
 
 def patch(ec, found):
-    """The packs, the dispatcher in mode $16's init's place, the pick, the shadows' rule."""
+    """The packs (MK's stages, then EC's restored ones), the dispatcher in mode $16's init's place (its
+    data after the Pit's init head), the pick, the shadows' rule."""
     global MUSIC_INDEX
     import ecstage, patches
     sub = ec.read_file('SUB.BIN')
@@ -761,36 +910,65 @@ def patch(ec, found):
     org = inits[MODE]
     room = min(x for x in inits.values() if x > org) - org
     assert sub[org - 0x6000:org - 0x6000 + 6] == stock[org - 0x6000:org - 0x6000 + 6], 'mode $16\'s init changed'
+    assert patches.PIT_HEAD_END, 'the Pit\'s init (pit-stage) goes in before the MK stages'
+    org2 = (patches.PIT_HEAD_END + 1) & ~1
+    room2 = min(x for x in inits.values() if x > inits[patches.PIT_MODE]) - org2
     # each packed stage
     built = {}
     for key in PACKED:
         bg, bgi, rec, rep = build_stage(key, stock)
-        built[key] = (bg, bgi, rec)
+        built[key] = (bg, bgi, rec, b'', None)
         print(f'        {key}: {rep["tiles"]} tiles, BG {len(bg)}, BGI {len(bgi)} bytes; layers '
               + ', '.join(f'{p}{y}+{h}x{r}' for p, y, h, r in rep['layers']))
+    for key in RESTORED:                                  # (before the packs replace JET's own files)
+        built[key] = restored_stage(key, ec, stock)
+        bg, bgi, rec, extra, _ = built[key]
+        print(f'        {key} (EC\'s): BG {len(bg)}, BGI {len(bgi)} bytes' + (f', {len(extra)} bytes of its finishers\' '
+                                                                               f'data in the BG pack' if extra else ''))
+    cards = {k: card(c) for k, c, _ in STAGES if k in PACKED}
     recs = {}
-    for ext, part in (('BG', 0), ('BGI', 1)):
-        pack, where = bytearray(), {}
-        for key in PACKED:
-            data = built[key][part]
-            where[key] = (len(pack) // 2048, (len(data) + 2047) // 2048)
-            pack += data + bytes(-len(data) % 2048)
-        lba = ec.replace_file(f'{HOST}.{ext}', bytes(pack))
-        for key in PACKED:
-            recs.setdefault(key, dict(built[key][2]))[ext.lower()] = (lba + where[key][0], where[key][1])
-    cards = {k: c for k, c, _ in STAGES if k in PACKED}
+    for key in VARS:
+        recs[key] = dict(built[key][2])
+        recs[key].setdefault('card', cards.get(key))
     for k, _, t in STAGES:
         if k in recs:
             recs[k]['track'] = MK_TRACK_EC[t]
+    # the packs: each part from a sector start; the BG pack also holds the restored stages' extra data
+    pack, where, extra_at = bytearray(), {}, {}
+    for key in VARS:
+        data = built[key][0]
+        where[key] = (len(pack) // 2048, (len(data) + 2047) // 2048)
+        pack += data + bytes(-len(data) % 2048)
+        if built[key][3]:
+            extra = built[key][3]
+            extra_at[key] = (len(pack) // 2048, (len(extra) + 2047) // 2048)
+            pack += extra + bytes(-len(extra) % 2048)
+    lba = ec.replace_file(f'{HOST}.BG', bytes(pack))
+    for key in VARS:
+        recs[key]['bg'] = (lba + where[key][0], where[key][1])
+    pack, where = bytearray(), {}
+    for key in VARS:
+        data = bytearray(built[key][1])
+        fix = built[key][4]
+        if fix:                                           # the extra data's sector and sectors
+            data[fix[0]:fix[0] + 4] = (lba + extra_at[key][0]).to_bytes(4, 'big')
+            data[fix[1]:fix[1] + 4] = extra_at[key][1].to_bytes(4, 'big')
+        where[key] = (len(pack) // 2048, (len(data) + 2047) // 2048)
+        pack += data + bytes(-len(data) % 2048)
+    lba = ec.replace_file(f'{HOST}.BGI', bytes(pack))
+    for key in VARS:
+        recs[key]['bgi'] = (lba + where[key][0], where[key][1])
     game = ec.read_file('GAME.CO')
     for ret in (CONTEST_RET, DUEL_RET, TOURNAMENT_RET):
         o = ret - 0x14000 - len(FIGHT_CALL)
         assert game[o:o + len(FIGHT_CALL)] == FIGHT_CALL, f'GAME.CO: no fight start returning to ${ret:X}'
     ec_stages = sorted({W(game, EC_RANDOM + 2 * i) for i in range(25)} - {0})
     mk_slots = [sp.host_id - 2 for sp in patches.MK_SPECS]
-    code, labels = sub_code(org, recs, cards, mk_slots, patches.REPTILE_SLOT, patches.PIT_MODE, ec_stages)
-    assert len(code) <= room, f'the dispatcher: {len(code)} bytes, room {room}'
+    code, data, labels = sub_code(org, room, org2, room2, recs, mk_slots, patches.REPTILE_SLOT, patches.PIT_MODE,
+                                  ec_stages)
     ec.patch_file('SUB.BIN', org - 0x6000, code + bytes(room - len(code)))
+    ec.patch_file('SUB.BIN', org2 - 0x6000, data + bytes(room2 - len(data)),
+                  expect=stock[org2 - 0x6000:org2 - 0x6000 + room2])
     ec.patch_file('SUB.BIN', PICK_ENTRY - 0x6000, bytes.fromhex('4ef9') + labels['pick'].to_bytes(4, 'big'),
                   expect=bytes.fromhex('4ef9') + FIGHT_START.to_bytes(4, 'big'))
     sub = ec.read_file('SUB.BIN')
@@ -798,7 +976,13 @@ def patch(ec, found):
         old = sub[site - 0x6000:site - 0x6000 + 6]
         assert old[:2] == b'\x4e\xb9', f'${site:X}: not pit-no-shadows\' jsr'
         ec.patch_file('SUB.BIN', site - 0x6000, bytes.fromhex('4eb9') + labels['shadow'].to_bytes(4, 'big'), expect=old)
-    print(f'        dispatcher and pick: {len(code)} of {room} bytes at ${org:X} (mode ${MODE:X}\'s init)')
+    for site in SAT_SITES:
+        d = labels['satfix'] - (site + 2)
+        assert -0x8000 <= d < 0, f'${site:X}: satfix out of bsr.w\'s reach'
+        ec.patch_file('SUB.BIN', site - 0x6000, bytes.fromhex('6100') + (d & 0xFFFF).to_bytes(2, 'big'),
+                      expect=SAT_WORDS)
+    print(f'        dispatcher and pick: {len(code)} of {room} bytes at ${org:X} (mode ${MODE:X}\'s init); '
+          f'their data {len(data)} of {room2} at ${org2:X} (after the Pit\'s init head)')
 
 
 # ---------------------------------------------------------------- MK's FIGHT! and FINISH HIM / FINISH HER

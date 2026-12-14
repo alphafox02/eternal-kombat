@@ -7,7 +7,8 @@ at $6000, the fight's set-up in RAM (a6 = $30000: the players' slots $1428/$142A
 address its fight start leaves in $143C -, the Duel's BACKGROUND SETTING $1CFC) and EC's random routine
 ($6C68) answering from a list. Cases:
 the bosses' arenas stay; two EC fighters keep EC's stage, but an MK stage (the Pit, the packed
-mode) becomes EC's own random one; an MK fighter against an EC one: in the Contest EC's choice (the
+mode) becomes EC's own random one or a restored EC stage (Chin Wo's, the Senator's: mkstages.RESTORED);
+where EC chose at random (a Duel set to RANDOM, the Tournament) 2 in 15 a restored stage; an MK fighter against an EC one: in the Contest EC's choice (the
 EC opponent's home); in a Duel or the Tournament a coin (the first random) - EC's choice or, as two
 MK fighters always, one of MK's six (each of the six reachable, never the last one twice); EC's
 choice on the Pit or the MK stages' mode: MK's. Except a Duel whose BACKGROUND SETTING names a
@@ -86,6 +87,10 @@ def main():
     PIT, MODE = patches.PIT_MODE, mkstages.MODE
     keys = [k for k, _, _ in mkstages.STAGES]
     want_mk = lambda k: (PIT if k == 'pit' else MODE, mkstages.PACKED.index(k) if k in mkstages.PACKED else None)
+    restored = list(mkstages.RESTORED)
+    want_ec = lambda k: (MODE, mkstages.VARS.index(k))
+    n = len(ec_list)
+    ecr = (0, n + len(restored) - 1)                        # the restored stages' coin / EC's random with them
     bad = []
 
     def case(name, got, mode, var=None, ranges=None):
@@ -102,7 +107,10 @@ def main():
     case('EC vs EC, an EC stage', p.run(0x19, SHADOW, LARCEN, CONTEST, randoms=(0,)), 0x19, ranges=[])
     for k, st in enumerate((PIT, MODE)):
         case(f'EC vs EC, Duel RANDOM landing on MK stage ${st:X}: EC\'s random',
-             p.run(st, SHADOW, LARCEN, DUEL, randoms=(k * 5,)), ec_list[k * 5], ranges=[(0, len(ec_list) - 1)])
+             p.run(st, SHADOW, LARCEN, DUEL, randoms=(k * 5,)), ec_list[k * 5], ranges=[ecr])
+    for k, key in enumerate(restored):                      # ... or a restored stage
+        case(f'EC vs EC, Duel RANDOM landing on the Pit: random {n + k} -> {key}',
+             p.run(PIT, SHADOW, LARCEN, DUEL, randoms=(n + k,)), *want_ec(key), ranges=[ecr])
     for i, key in enumerate(keys):                          # every MK stage reachable
         mode, var = want_mk(key)
         case(f'Duel RANDOM, MK (Scorpion) vs EC, coin MK, random {i} -> {key}',
@@ -131,7 +139,13 @@ def main():
     case('Duel RANDOM, MK vs EC, coin MK', p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0, randoms=(1, 0)),
          *want_mk('courtyard'))
     case("Duel RANDOM, MK vs EC, coin EC: EC's random stage", p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0,
-                                                                    randoms=(0,)), 0x1A, ranges=[(0, 1)])
+                                                                    randoms=(0, n - 1)), 0x1A, ranges=[(0, 1), ecr])
+    case("Duel RANDOM, MK vs EC, coin EC, restored coin: Chin Wo's stage",
+         p.run(0x1A, mk['johnny'], SHADOW, DUEL, setting=0, randoms=(0, n)), *want_ec('chinwo'), ranges=[(0, 1), ecr])
+    case("Duel RANDOM, EC vs EC, an EC stage: restored coin, EC's", p.run(0x1A, SHADOW, LARCEN, DUEL, setting=0,
+                                                                          randoms=(2,)), 0x1A, ranges=[ecr])
+    case("Duel, a stage by name, EC vs EC: no coin", p.run(0x1A, SHADOW, LARCEN, DUEL, setting=4, randoms=(n,)),
+         0x1A, ranges=[])
     case('Duel, a stage by name (Shadow\'s), MK vs EC', p.run(0x19, mk['johnny'], SHADOW, DUEL, setting=1, randoms=(0,)),
          0x19, ranges=[])
     case('Duel, a stage by name, MK vs MK', p.run(0x1C, mk['johnny'], mk['kano'], DUEL, setting=10, randoms=(0,)),
@@ -141,9 +155,11 @@ def main():
     case('Duel PLAYER 2, an MK player 2: MK\'s', p.run(PIT, SHADOW, mk['kano'], DUEL, setting=14, randoms=(2,)),
          *want_mk('shrine'))
     case('Tournament, MK vs EC, coin MK', p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(1, 3)), PIT)
-    case("Tournament, MK vs EC, coin EC: EC's stage", p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(0,)),
-         0x1B, ranges=[(0, 1)])
-    case('Tournament, EC vs EC', p.run(0x1B, SHADOW, LARCEN, TOURNAMENT, randoms=(3,)), 0x1B, ranges=[])
+    case("Tournament, MK vs EC, coin EC: EC's stage", p.run(0x1B, mk['subzero'], LARCEN, TOURNAMENT, randoms=(0, 0)),
+         0x1B, ranges=[(0, 1), ecr])
+    case('Tournament, EC vs EC', p.run(0x1B, SHADOW, LARCEN, TOURNAMENT, randoms=(3,)), 0x1B, ranges=[ecr])
+    case("Tournament, EC vs EC, restored coin: the Senator's stage",
+         p.run(0x1B, SHADOW, LARCEN, TOURNAMENT, randoms=(n + 1,)), *want_ec('senator'), ranges=[ecr])
     print('stage pick:', 'FAILED (' + ', '.join(bad) + ')' if bad else 'ok')
     sys.exit(1 if bad else 0)
 

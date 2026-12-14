@@ -15,12 +15,13 @@ the evidence for each, are in [notes/2026-11.md](notes/2026-11.md).
 2. **`tools/build.py`** copies your EC disc and applies `tools/lib/patches.py`'s patches in order:
    - files inside the ISO9660 data track are rewritten in place, and sector checksums
      recomputed;
-   - MK's menu music is appended to EC's menu track (19); one other track is swapped for MK's Pit music;
-     MK's other stage tracks are added as tracks 20-22, MK's Test Your Might music as track 23, and
+   - MK's menu music is appended to EC's menu track (19); one other track (the Senator's theme, 13) is
+     swapped for MK's Pit music; MK's other stage tracks are added as tracks 20-22, MK's Test Your Might
+     music as track 23, EC's Senator's theme again as track 24 (his stage is back), and
      MK's fight cues (FINISH HIM, the fatalities, the Pit's announcer) as a track of their own, moved
      last to track 2, beside the data (a fatality reads its death art, then seeks the cues: from the
      disc's end that took 2.4 s more). The game's numbers stay EC's: its music call plays track n + 1,
-     so on the disc EC's 2-19 and ours 20-23 are 3-24.
+     so on the disc EC's 2-19 and ours 20-24 are 3-25.
 
    The same inputs give the same disc, byte for byte.
 3. **`tools/checks/allchecks.py`** plays the built disc in Genesis Plus GX (`tools/lib/scd.py`,
