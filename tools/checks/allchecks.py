@@ -197,13 +197,17 @@ def main():
                          PY + [T('vendettacheck.py'), str(w), str(l), '--keep-block', '--frames', '1800', '--state',
                                os.path.join(checks, f'vendetta_{w}_{l}_{side}.state')] + more
                          + (['--as-p2'] if side else [])))
-    # the flip (tools/lib/flip.py): A on Raiden's square, Chin Wo's fight and back; his own Vendetta (CWVEND.PAK)
-    jobs.append(("The flip: A on Raiden's square switches him and Chin Wo (select, versus, fight, back)",
-                 PY + [T('flipcheck.py')]))
-    for side in (0, 1):
-        jobs.append((f"Chin Wo's Vendetta on Shadow, the flip on (P{side + 1})",
-                     PY + [T('vendettacheck.py'), '7', '0', '--flip', '--keep-block', '--frames', '1800', '--state',
-                           os.path.join(checks, f'vendetta_flip_7_0_{side}.state')] + (['--as-p2'] if side else [])))
+    # the flip (tools/lib/flip.py): A on Raiden's and Scorpion's squares, Chin Wo's, the Senator's and Raiden's
+    # fights; their own Vendettas (CWVEND.PAK, SNVEND.PAK: each read by the loader at his module's end)
+    jobs.append(("The flip: A on Raiden's and Scorpion's squares switches them and Chin Wo, the Senator (select, "
+                 "versus, fights, back)", PY + [T('flipcheck.py')]))
+    for who, cell, mode, sides in (('Chin Wo', 7, 1, (0, 1)), ('the Senator', 20, 2, (0, 1)), ('Chin Wo', 7, 3, (0,))):
+        step = ['--gap', '55'] if cell == 20 else []     # (his Vendetta from a step further: at 40 he grabs)
+        for side in sides:
+            jobs.append((f"{who}'s Vendetta on Shadow, the flip in mode {mode} (P{side + 1})",
+                         PY + [T('vendettacheck.py'), str(cell), '0', '--flip', str(mode), '--keep-block', '--frames',
+                               '1800', '--state', os.path.join(checks, f'vendetta_flip{mode}_{cell}_0_{side}.state')]
+                         + step + (['--as-p2'] if side else [])))
     for who in ('raiden', 'scorpion'):
         art = ['--verify-art'] if who == 'scorpion' else []         # (Scorpion: his frozen double's art)
         jobs.append((f'{who} teleport (P1)', PY + [T('teleportcheck.py'), who] + art))

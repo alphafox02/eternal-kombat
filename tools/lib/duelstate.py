@@ -45,8 +45,8 @@ def main():
     ap.add_argument('--ec-stage', help="the fight is on this restored EC stage (mkstages.RESTORED's keys: chinwo, "
                     "senator), whoever fights: the pick is skipped (GAME's fight start goes straight on) and the "
                     "dispatcher's variable says it")
-    ap.add_argument('--flip', type=int, default=0, help="the flip's mode (tools/lib/flip.py: 1 = Chin Wo in "
-                    "Raiden's place), written to its mode byte before the fight's files load")
+    ap.add_argument('--flip', type=int, default=0, help="the flip's mode (tools/lib/flip.py: 1 Chin Wo in "
+                    "Raiden's place, 2 the Senator in Scorpion's, 3 both), written to its mode byte before the fight's files load")
     ap.add_argument('--flip-applied', type=int, help="what the flip's applied byte says before the fight (a test "
                     "of switching back: 1 with --flip 0 has the loader put this build's files back)")
     a = ap.parse_args()

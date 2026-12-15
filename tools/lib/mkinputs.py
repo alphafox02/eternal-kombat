@@ -8182,7 +8182,7 @@ def build(plyr, blaco, sub_org):
     """Return (PLYR.CO, BLA.CO, blob for SUB.BIN at RAM sub_org) with Scorpion's
     MK behaviour."""
     assert len(plyr) == END - BASE, 'unexpected PLYR.CO'
-    assert len(blaco) <= EXT_OFF, 'BLA.CO grew into the extension offset'
+    assert blaco is None or len(blaco) <= EXT_OFF, 'BLA.CO grew into the extension offset'
     # shared by every MK fighter's block: blood (+ mkrow), at the start of the SUB.BIN blob
     sh = Asm(sub_org)
     r_blood(sh, 'bcnt', 0)
@@ -8193,14 +8193,19 @@ def build(plyr, blaco, sub_org):
     SUB_AT.clear()
     SUB_AT.update({n: sub_org + sh.labels[n] for n in ('blood', 'blood_body', 'mkrow', 'thr', 'thr_spd')})
     sub_org += len(shared)
-    ext, offs = ext_block()
+    if blaco is None:                        # (the flip's variant without Scorpion: no block of his)
+        ext, offs = b'', {n: HEAD + 4 * i for i, n in enumerate(ENTRIES)}
+        bla = None
+    else:
+        ext, offs = ext_block()
     if EXT_OFF + len(ext) > MORPH_MV:
         raise ValueError(f'extension block reaches ${MORPH_MV:X} (the slot end: Shang\'s morph vars, trampoline) by {EXT_OFF + len(ext) - MORPH_MV} bytes')
-    for piece in (GEN_LOW, GEN_KD, GEN_ROOM):   # (his jump drive, knockdown, hit tables: low_jump, low_kd, room_put)
-        if piece.get('data'):
+    for piece in (GEN_LOW, GEN_KD, GEN_ROOM) if blaco is not None else ():   # (his jump drive, knockdown, hit
+        if piece.get('data'):                                                #  tables: low_jump, low_kd, room_put)
             lo = piece['off']
             blaco = blaco[:lo] + piece['data'] + blaco[lo + len(piece['data']):]
-    bla = bytes(blaco) + bytes(EXT_OFF - len(blaco)) + ext
+    if blaco is not None:
+        bla = bytes(blaco) + bytes(EXT_OFF - len(blaco)) + ext
 
     org = (END + 1) & ~1                     # (even: the gap after PLYR.CO is tight)
     code, at = stubs(org, offs)

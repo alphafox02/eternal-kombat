@@ -160,3 +160,30 @@ hold Kano's and Sub-Zero's death art in both builds: mkdeath), a Contest and the
   write protect alone: that is one boundary from 0). Test Your Might is checked after a fight (the menus
   reloaded): right. The home stage: only a Duel on PLAYER 2's background with player 2 switched to Chin
   Wo on that visit has its first fight on the Pit. flipcheck checks those two after the fight.
+
+## The Senator: Scorpion's square (2026-12-15)
+
+- **build** `EK_DROP=scorpion` leaves Scorpion out: his slot is EC's Senator again (patches: `DROPPED`;
+  his own patches, `SCORPION_ONLY`, skipped; the MK fighters' shared code still goes in PLYR.CO; the Senator's
+  throw checks and unmirrored versus portrait stay EC's). Its files differ from this build's as Raiden's
+  variant's do: the fighter modules' id compares, his module, palette, sound, AI, death art (ZSN.BIN),
+  ending text, stats - plus GAME.CO's `$21968` (the versus screen's "the Senator: don't mirror" compare).
+- **done** The flip is per square: the mode byte has a bit a square (`flip.SQUARES`: 1 Chin Wo, 2 the
+  Senator), so four modes, and a variant build for each of 1-3 (run side by side: ~5 minutes for the three).
+  FLIP.PAK holds each different copy once (53 files, 135 copies); the module's entries and SUB runs have a
+  value for every mode. A square's GAME.CO bytes are his alone in every mode (patch() asserts it); the MK
+  slots of Test Your Might and the stage pick are per mode.
+- **room** Two squares' full sets didn't fit before `$90000`, so a square's icon and portrait are swapped
+  with the live ones (GAME.DAT's own: read with the block on every visit, so a swap always starts from the
+  disc's); the GAME.CO bytes are written as they are (GAME.CO is loaded apart from GAME.DAT). The block is
+  9,898 bytes, to `$8FF22`: flipcheck reads it back whole on each versus screen (word RAM follows PRG-RAM in
+  the core's state, byte-swapped as it).
+- **room** SUB had no room for a second Vendetta loader (the hook's 128 bytes and Chin Wo's 82 filled the
+  210), so each loader now ends EC's own module (CHW.CO, SEN.CO: pc-relative, `bsr` from its two sites).
+  Those slots hold the MK fighters' modules (26.5 KB) in this build, EC's are 19 and 17 KB: the room is
+  there. The loader's pack sector follows `VLOAD_TAG` at the module's end; the flip translates it.
+- **check** flipcheck: both squares, all four modes' select, versus and fight (Chin Wo with both switched,
+  the Senator, Raiden back), both players, a picked square. The Senator's Vendetta on Shadow from both
+  sides (at 55 px: at 40 he grabs as player 2), Chin Wo's in mode 3.
+- **seen** In mode 3 the A writes into `$10000`-`$1FFFF` landed (`$14951`, `$14C4B`): the drop above isn't
+  every time.

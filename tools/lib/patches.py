@@ -259,9 +259,18 @@ def for_spec(spec, fn):
     return run
 
 
+# (the flip's variants: EK_DROP=scorpion builds the game with the Senator in his slot, EC's own - Scorpion's
+#  own steps skipped; scorpion-inputs keeps the MK fighters' shared code, senator-slot Blast's unlock)
+DROPPED = set(__import__('os').environ.get('EK_DROP', '').split(',')) - {''}
+SCORPION_ONLY = {'scorpion-slot', 'scorpion-full', 'scorpion-ghost-art', 'scorpion-palette', 'scorpion-name',
+                 'scorpion-roster', 'scorpion-fatality-stats', 'scorpion-portrait', 'scorpion-icon', 'scorpion-voice',
+                 'scorpion-no-fx'}
+
+
 def patch(name, doc):
     def deco(fn):
-        PATCHES.append((name, doc, fn))
+        if not ('scorpion' in DROPPED and name in SCORPION_ONLY):
+            PATCHES.append((name, doc, fn))
         return fn
     return deco
 
@@ -1245,6 +1254,14 @@ def scorpion_inputs(ec, sources):
     """See tools/lib/mkinputs.py: a new 'two taps + button' move type in PLYR.CO's
     special-move recogniser, and Blade's move list replaced by Scorpion's."""
     import mkinputs
+    if 'scorpion' in DROPPED:            # (the flip's variant: the shared code only - his slot is the Senator's)
+        sub = ec.read_file('SUB.BIN')
+        at = (len(sub) + 1) & ~1
+        plyr, _, extra = mkinputs.build(ec.read_file('PLYR.CO'), None, 0x6000 + at)
+        put_sub(ec, sub + bytes(at - len(sub)) + extra)
+        ec.replace_file('PLYR.CO', plyr)
+        print('        (no Scorpion: the MK fighters\' shared code only)')
+        return
     # his voice lines' ids in his slot's numbering (scorpion_voice)
     ids = {name: SPEC.sound_ids[sid] for name, sid in VOICE_OF.items()}
     mkinputs.VOICE_ID, mkinputs.FINISH_VOICE, mkinputs.FINISH_VOICE_F, mkinputs.SCREAM_M, mkinputs.SCREAM_F = \
@@ -2101,7 +2118,7 @@ def senator_slot(ec, sources):
     he is selectable from the start."""
     import mkinputs
     n = 0
-    for name in sorted(ec.files()):
+    for name in sorted(ec.files()) if 'scorpion' not in DROPPED else ():   # (the Senator's own build: his checks stay)
         if not name.endswith('.CO') or name in ('PLYR.CO', 'GAME.CO', 'STATS.CO', 'CINE.CO', 'CREDITS.CO',
                                                  'BACKUP.CO', 'ENDMSG.CO', 'SEN.CO'):
             continue
@@ -2117,8 +2134,9 @@ def senator_slot(ec, sources):
         if k:
             ec.patch_file(name, 0, bytes(b))
             n += k
-    assert n >= 40, f'{n} Senator checks'
-    ec.patch_file('GAME.CO', VERSUS_SENATOR, bytes.fromhex('0c6e00ff142a'), expect=bytes.fromhex('0c6e0014142a'))
+    assert n >= 40 or 'scorpion' in DROPPED, f'{n} Senator checks'
+    if 'scorpion' not in DROPPED:
+        ec.patch_file('GAME.CO', VERSUS_SENATOR, bytes.fromhex('0c6e00ff142a'), expect=bytes.fromhex('0c6e0014142a'))
     for o in (0xBC6C - 0x6000, 0xBC84 - 0x6000):
         sub = ec.read_file('SUB.BIN')
         assert sub[o:o + 2] == b'\x2d\x7c'
@@ -3454,7 +3472,7 @@ def music_track_shift(ec, sources):
                   expect=bytes.fromhex('41fa001c' '3080' '303c0013'))
 
 
-@patch('flip', "Chin Wo back in Raiden's place, switched per fight: the build without Raiden's differing files in FLIP.PAK (tools/lib/flip.py)")
+@patch('flip', "Chin Wo back in Raiden's place and the Senator in Scorpion's, each switched on the select screen: the builds without them, their differing files in FLIP.PAK (tools/lib/flip.py)")
 def flip_patch(ec, sources):
     import flip
     flip.patch(ec, sources)
@@ -3519,11 +3537,9 @@ def _flip_copy(ec, name, at, data, first):
     """The same bytes in the flip's copy of the file, if FLIP.PAK has one (flip.PACK_OFF: its place and
     size; found by the tag before them, which the copy may have elsewhere: flip.patch left zeros there)."""
     import flip
-    if name not in flip.PACK_OFF:
-        return
     tag = ec.read_file(name)[at - 4:at]
-    o, n = flip.PACK_OFF[name]
-    copy = ec.read_file('FLIP.PAK')[o:o + n]
-    k = copy.find(tag)
-    if k >= 0:
-        ec.patch_file('FLIP.PAK', o + k + 4, data, expect=bytes(len(data)) if first else None)
+    for o, n in flip.PACK_OFF.get(name, ()):          # (a copy for each different one the modes have)
+        copy = ec.read_file('FLIP.PAK')[o:o + n]
+        k = copy.find(tag)
+        if k >= 0:
+            ec.patch_file('FLIP.PAK', o + k + 4, data, expect=bytes(len(data)) if first else None)

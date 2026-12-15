@@ -69,7 +69,8 @@ def main():
     ap.add_argument('--as-p2', action='store_true', help='make the winner player 2')
     ap.add_argument('--state', help='use this duel state instead of the cached one')
     ap.add_argument('--disc', help='use this disc instead of the standard build')
-    ap.add_argument('--flip', action='store_true', help="a new duel state with the flip on (Chin Wo in Raiden's place: tools/lib/flip.py)")
+    ap.add_argument('--flip', type=int, nargs='?', const=1, default=0, help="a new duel state with the flip in this mode "
+                                     "(tools/lib/flip.py: 1 Chin Wo in Raiden's place, 2 the Senator in Scorpion's, 3 both)")
     ap.add_argument('--frames', type=int, default=900, help='frames to wait for the statistics')
     ap.add_argument('--unlock', help="fighter ids to switch on for a new duel state (duelstate.py --unlock: 16 Thanatos,"
                                      " then at 15 presses)")
@@ -81,7 +82,7 @@ def main():
     if a.as_p2:
         P1, P2 = P2, P1                     # winner, victim throughout this test
     state = a.state or os.path.join(ROOT, 'build', 'states', f'vendetta_{a.winner}_{a.loser}{"_p2" if a.as_p2 else ""}'
-                                                         f'{"_flip" if a.flip else ""}.state')
+                                                         f'{f"_flip{a.flip}" if a.flip else ""}.state')
     if not os.path.exists(state):                 # (made aside, then moved: runs in parallel may share it)
         tmp = f'{state}.{os.getpid()}'
         p1, p2 = (a.loser, a.winner) if a.as_p2 else (a.winner, a.loser)
@@ -92,7 +93,7 @@ def main():
         if a.unlock:
             cmd += ['--unlock', a.unlock]
         if a.flip:
-            cmd += ['--flip', '1']
+            cmd += ['--flip', str(a.flip)]
         subprocess.run(cmd, check=True)
         os.replace(tmp, state)
     c = scd.Core(audio=bool(a.video), saves=os.path.join(ROOT, 'build', 'shots', 'record-saves'))

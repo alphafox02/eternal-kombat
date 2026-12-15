@@ -52,10 +52,11 @@ Sub-Zero, Liu Kang, Kano and Sonya**, in the slots Eternal Champions keeps for i
   Monkey Temple and the Senator's Washington DC, with their Overkills, Sudden Deaths and music (the
   Senator's theme on a track of its own). Wherever Eternal Champions picks a stage at random (a Duel
   set to RANDOM, the Tournament), 2 fights in 15 are on one of them.
-- **Chin Wo back, at the press of a button.** His slot went to Raiden. On the select screen, A on
-  Raiden's square swaps him for Chin Wo, as often as you like (either player, unless the other has
-  already picked that square). Chin Wo plays as he does in Eternal Champions, with his own Vendetta,
-  and every fighter's throws and finishers work on him.
+- **Chin Wo and the Senator back, at the press of a button.** Their slots went to Raiden and
+  Scorpion. On the select screen, A on Raiden's square swaps him for Chin Wo, and A on Scorpion's
+  square swaps him for the Senator, each on its own and as often as you like (either player, unless
+  the other has already picked that square). They play as they do in Eternal Champions, with their
+  own Vendettas, and every fighter's throws and finishers work on them.
 - The two casts are matched: an MK fighter's punches and kicks do MK's damage in MK's proportions
   (an uppercut three punches' worth), scaled so both casts deal about the same damage a second; and
   the computer playing an MK fighter throws his projectile (Scorpion his spear) about as often as
