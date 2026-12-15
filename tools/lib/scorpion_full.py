@@ -477,7 +477,12 @@ SPEAR_CLIPPED = set()          # spear poses whose head doesn't fit the tile cap
 # here 20 - EC's timing, the projectile's moment, kept): the turn (4-6), the reach back (7), the crouch (8),
 # the knee coming up (9, 10), the glow (11), the flame growing (12, 13); from the release his punch held (16:
 # 16-24 are one image once the bolt is cut). MK's 14 and 15 - the streak leaving - are the projectile's.
-CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 13) + (16,) * 10}
+# Sub-Zero's ice blast: spread evenly, his turn, then straight up with his hands together, the ice at them, his
+# arms out. MK's (24 frames to the ice leaving, here 20): the turn (6), down into a crouch (7, 8), up with his
+# hands together (9), the step into the lunge (10), arms out (11), the ice forming (12, MK's longest); from the
+# release his arms out held (11: 14-21 are its image; 13, the ice leaving, is the projectile's).
+CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 13) + (16,) * 10,
+              ('mk_moves_subzero', 'iceblast'): (6, 7, 8, 9, 9, 10, 11, 12, 12, 12) + (11,) * 10}
 # The spear group's frames (scorpion_map, in order) -> MK's pose (extracted/mk_moves/spear: 1-6 the wind-up,
 # 6-18 his arm out - the rope flying (7-14), the hit (15), the hold (16-18) - 19-26 leaning back on the
 # rope, 27-31 upright, pulling) at MK's moment of the move (mkinputs SPEAR_TICKS / SPEAR_FRAMES: the
