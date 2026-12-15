@@ -172,6 +172,9 @@ REPTILE = Spec(key='reptile', name='REPTILE', host='ECX', host_id=26, mk_dir='mk
                       ('iceblast', __import__('mkinputs').ice_plan('mk_moves_subzero')[1])],
                colour_map={6: 12, 1: 15}, blood_moves={12: 6, 13: 1})
 MK_SPECS = (SCORPION, RAIDEN, JOHNNY, SUBZERO, LIUKANG, KANO, SONYA, SHANG, REPTILE)
+# (the flip's experiment: EK_DROP=raiden builds without that MK fighter - his slot EC's stock - to find
+#  what his changes are in the files the others share)
+MK_SPECS = tuple(s for s in MK_SPECS if s.key not in __import__('os').environ.get('EK_DROP', '').split(','))
 SPEC = SCORPION
 
 
@@ -1494,6 +1497,8 @@ def mk_projectile(ec, sources):
 # their settings
 for _spec, _slot in ((RAIDEN, "Chin Wo's"), (JOHNNY, "Zuni's"), (SUBZERO, "Yappy's"),
                      (LIUKANG, "Crispy's"), (KANO, "Slither's"), (SONYA, "Hooter's")):
+    if _spec not in MK_SPECS:            # (the flip's experiment: EK_DROP)
+        continue
     for _n, _fn in (('slot', scorpion_slot), ('full', scorpion_full), ('proj', mk_projectile), ('palette', scorpion_palette),
                     ('name', scorpion_name), ('roster', scorpion_roster), ('voice', mk_voice), ('mkcode', mk_code),
                     ('portrait', scorpion_portrait),
@@ -3449,6 +3454,12 @@ def music_track_shift(ec, sources):
                   expect=bytes.fromhex('41fa001c' '3080' '303c0013'))
 
 
+@patch('flip', "Chin Wo back in Raiden's place, switched per fight: the build without Raiden's differing files in FLIP.PAK (tools/lib/flip.py)")
+def flip_patch(ec, sources):
+    import flip
+    flip.patch(ec, sources)
+
+
 @patch('fatality-music', "MK's CD cues: FINISH HIM's track 9; at the fatality track 13 then 10 with MK's flame and scream (disc times)")
 def fatality_music(ec, sources):
     """cdaudio.add_jingle_track put MK's cues (cdaudio.mk_jingle: FINISH HIM's
@@ -3493,6 +3504,7 @@ def cd_times(ec, sources, first=True):
         co = ec.read_file(sp.host + '.CO')
         i = co.index(mkinputs.MUSIC_TAG.to_bytes(4, 'big'))
         ec.patch_file(sp.host + '.CO', i + 4, blk, expect=bytes(len(blk)) if first else None)
+        _flip_copy(ec, sp.host + '.CO', i + 4, blk, first)
     # the Pit's fall (a man's, a woman's): in its stage code, after its tag
     import ecstage
     bgi = ec.read_file(PIT_STAGE + '.BGI')
@@ -3500,4 +3512,18 @@ def cd_times(ec, sources, first=True):
     if j >= 0:
         pit = times[12:4 * 13] + times[4 * 19:4 * 25]     # the falls, the 4 first MK winners, Liu Kang / Kano / Sonya
         ec.patch_file(PIT_STAGE + '.BGI', j + 4, pit, expect=bytes(len(pit)) if first else None)
+        _flip_copy(ec, PIT_STAGE + '.BGI', j + 4, pit, first)
 
+
+def _flip_copy(ec, name, at, data, first):
+    """The same bytes in the flip's copy of the file, if FLIP.PAK has one (flip.PACK_OFF: its place and
+    size; found by the tag before them, which the copy may have elsewhere: flip.patch left zeros there)."""
+    import flip
+    if name not in flip.PACK_OFF:
+        return
+    tag = ec.read_file(name)[at - 4:at]
+    o, n = flip.PACK_OFF[name]
+    copy = ec.read_file('FLIP.PAK')[o:o + n]
+    k = copy.find(tag)
+    if k >= 0:
+        ec.patch_file('FLIP.PAK', o + k + 4, data, expect=bytes(len(data)) if first else None)

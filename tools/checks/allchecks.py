@@ -197,6 +197,13 @@ def main():
                          PY + [T('vendettacheck.py'), str(w), str(l), '--keep-block', '--frames', '1800', '--state',
                                os.path.join(checks, f'vendetta_{w}_{l}_{side}.state')] + more
                          + (['--as-p2'] if side else [])))
+    # the flip (tools/lib/flip.py): A on Raiden's square, Chin Wo's fight and back; his own Vendetta (CWVEND.PAK)
+    jobs.append(("The flip: A on Raiden's square switches him and Chin Wo (select, versus, fight, back)",
+                 PY + [T('flipcheck.py')]))
+    for side in (0, 1):
+        jobs.append((f"Chin Wo's Vendetta on Shadow, the flip on (P{side + 1})",
+                     PY + [T('vendettacheck.py'), '7', '0', '--flip', '--keep-block', '--frames', '1800', '--state',
+                           os.path.join(checks, f'vendetta_flip_7_0_{side}.state')] + (['--as-p2'] if side else [])))
     for who in ('raiden', 'scorpion'):
         art = ['--verify-art'] if who == 'scorpion' else []         # (Scorpion: his frozen double's art)
         jobs.append((f'{who} teleport (P1)', PY + [T('teleportcheck.py'), who] + art))

@@ -59,6 +59,7 @@ FILES = {'scorpion': ('ZBS', 'ZSN.BIN', {0: [0x10F], 1: [0x120]}),
          # Sonya (the owl's slot) loads ZEX (Exodus's): hers is the Senator's old stage
          # object data, never loaded now (his stage is the Pit; CHA/ECX's #$79 is no load)
          'sonya': ('ZBS', 'SEN1.OD', {0: [0x100, 0x109], 1: [0x112]})}
+FILES = {k: v for k, v in FILES.items() if k not in __import__('os').environ.get('EK_DROP', '').split(',')}   # (the flip's experiment)
 FILE_IDS = {'ZSN.BIN': 0xFB, 'ZCH.BIN': 0xF9, 'SEN.VD': 0xDB, 'CHW.VD': 0xE7, 'SEN.VC': 0xDA, 'CHW.VC': 0xE6,
             'SEN1.OD': 0x79}   # EC's file ids (SUB.BIN's name list order)
 SHEET2 = {'ZBS': 0x121, 'ZCH': 0x11E}   # the template's sheet 2 number: what the file answers to

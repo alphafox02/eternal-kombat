@@ -738,7 +738,7 @@ def sub_code(org, room, org2, room2, recs, mk_slots, reptile_slot, pit_mode, ec_
     a.w(0x0C43, 0x13)                                     # cmpi.w #$13,d3     the bosses' arenas
     a.bccw(0x6D, 'out')                                   # blt.w out
     a.w(0x7400)                                           # moveq #0,d2        d2: 1 = player 1 MK's, 2 = player 2
-    a.w(0x223C); a.l(sum(1 << s for s in mk_slots))       # move.l #mk slots,d1
+    a.w(0x223C); a.label('mkmask'); a.l(sum(1 << s for s in mk_slots))   # move.l #mk slots,d1  (flip: by mode)
     a.w(0x302E, 0x1428)                                   # move.w $1428(a6),d0
     a.w(0x0101)                                           # btst d0,d1
     a.bcc(0x67, 'p1ec'); a.w(0x5242); a.label('p1ec')     # beq.s ; addq.w #1,d2
@@ -894,6 +894,8 @@ def sub_code(org, room, org2, room2, recs, mk_slots, reptile_slot, pit_mode, ec_
     return bytes(out[:code_len]), data, {n: org + o for n, o in a.labels.items()}
 
 
+ROOM_FREE = None                  # (start, end): the room after the dispatcher's code (patch())
+PICK_MASK = None                  # the pick's MK slots (a long in SUB; patch()): the flip sets it by its mode
 MUSIC_INDEX = None                # mode $16's place in SUB's stage music list (patch() finds it)
 
 
@@ -967,6 +969,9 @@ def patch(ec, found):
     code, data, labels = sub_code(org, room, org2, room2, recs, mk_slots, patches.REPTILE_SLOT, patches.PIT_MODE,
                                   ec_stages)
     ec.patch_file('SUB.BIN', org - 0x6000, code + bytes(room - len(code)))
+    global ROOM_FREE, PICK_MASK
+    ROOM_FREE = ((org + len(code) + 1) & ~1, org + room)     # (the rest: flip.hook_code)
+    PICK_MASK = labels['mkmask']
     ec.patch_file('SUB.BIN', org2 - 0x6000, data + bytes(room2 - len(data)),
                   expect=stock[org2 - 0x6000:org2 - 0x6000 + room2])
     ec.patch_file('SUB.BIN', PICK_ENTRY - 0x6000, bytes.fromhex('4ef9') + labels['pick'].to_bytes(4, 'big'),

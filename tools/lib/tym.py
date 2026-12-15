@@ -106,6 +106,7 @@ assert FIGHTER + 700 <= 0x800
 # EC slot (id - 2) -> MK fighter (MK's numbering: 0 Johnny, 1 Kano, 2 Raiden, 3 Liu Kang, 4 Scorpion,
 # 5 Sub-Zero, 6 Sonya)
 MK_OF_SLOT = {18 - 2: 0, 13 - 2: 1, 19 - 2: 2, 12 - 2: 3, 22 - 2: 4, 20 - 2: 5, 17 - 2: 6}
+MK_OF_SLOT = {s: k for s, k in MK_OF_SLOT.items() if s + 2 not in __import__('mkinputs')._DROP}   # (the flip's variants)
 MK_SLOTS = sum(1 << s for s in MK_OF_SLOT)
 
 # the variables (a5)

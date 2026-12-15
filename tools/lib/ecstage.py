@@ -878,7 +878,8 @@ def pit_fall_code(cut=None):
         '48e7fffe',
         '4a2a0014', '6600', ('br16', 'pt_stop'), '157c00010014',
         '206a0016', '3028004c', '43fa', ('pc16', 'pf_wins'),
-        ] + sum([['0c40' + h(fid), '6700', ('br16', f'pt_{k}')] for k, fid in enumerate(PIT_MK_WINNERS)], []) + [
+        ] + sum([['0c40' + h(fid if fid not in __import__('mkinputs')._DROP else 0xFFFF),   # (the flip's variants:
+                  '6700', ('br16', f'pt_{k}')] for k, fid in enumerate(PIT_MK_WINNERS)], []) + [  #  not his slot's EC fighter)
         '6000', ('br16', 'pt_stop'),
         ] + sum([[('label', f'pt_{k}'), '43e9' + h(8 * k), '6000', ('br16', 'pt_go')] for k in range(len(PIT_MK_WINNERS))], []) + [
         ('label', 'pt_go'),

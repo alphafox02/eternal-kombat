@@ -45,10 +45,22 @@ def main():
     ap.add_argument('--ec-stage', help="the fight is on this restored EC stage (mkstages.RESTORED's keys: chinwo, "
                     "senator), whoever fights: the pick is skipped (GAME's fight start goes straight on) and the "
                     "dispatcher's variable says it")
+    ap.add_argument('--flip', type=int, default=0, help="the flip's mode (tools/lib/flip.py: 1 = Chin Wo in "
+                    "Raiden's place), written to its mode byte before the fight's files load")
+    ap.add_argument('--flip-applied', type=int, help="what the flip's applied byte says before the fight (a test "
+                    "of switching back: 1 with --flip 0 has the loader put this build's files back)")
     a = ap.parse_args()
     c = scd.Core(saves=os.path.join(ROOT, 'build', 'shots', 'duel-saves'))
     c.load(a.disc)
     c.load_state(os.path.join(ROOT, 'build', 'states', 'menu.state'))
+    if a.flip or a.flip_applied is not None:
+        import flip
+        r = c.prg_ram()
+        assert r[flip.LOADER:flip.LOADER + 2] == b'\x61\x00', 'no flip in this build (SUB $AD2C)'
+        at = flip.LOADER + 2 + int.from_bytes(r[flip.LOADER + 2:flip.LOADER + 4], 'big', signed=True) - 2
+        c.poke_prg(at, bytes([a.flip]))
+        if a.flip_applied is not None:
+            c.poke_prg(at + 1, bytes([a.flip_applied]))
     if a.ec_stage:
         import mkstages, patches
         keys = [k for k, _, _ in mkstages.STAGES]

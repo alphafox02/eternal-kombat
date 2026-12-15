@@ -161,6 +161,10 @@ MK_SHEET_BASE = {22: 0x85, 19: 0x72, 18: 0xD9, 20: 0xDD, 12: 0xE1, 13: 0xE5, 17:
 # MK fighters whose palette has red in the spark colours 12/13 (patches
 # Spec.blood): their hits and hurts bleed in their own palette line
 BLOOD_IDS = (22, 19, 18, 20, 12, 13, 17, 11, 26)
+_DROP = {{'raiden': RAIDEN_ID, 'scorpion': SCORPION_ID}[k] for k in __import__('os').environ.get('EK_DROP', '').split(',') if k}   # (the flip's variants)
+MK_IDS = tuple(i for i in MK_IDS if i not in _DROP)
+MK_SHEET_BASE = {i: b for i, b in MK_SHEET_BASE.items() if i not in _DROP}
+BLOOD_IDS = tuple(i for i in BLOOD_IDS if i not in _DROP)
 CINEKILL_SITE = 0x14AA2       # PLYR: cmpi.w #$18,$76(a5); bgt: the Cinekill check (victim at most 24 health)
 SPLIT_STRIKE = 2              # his split punch's strike step (0-based; BLA.CO $43B4)
 SPLIT_MOVE = 0x10             # EC's down + Z (Blade's script): Johnny's split punch (a human's: down + B, patches.controls_code)
@@ -353,7 +357,7 @@ def r_ai(a, keep=None):
     others need art his copy doesn't have: a CPU Johnny / Sub-Zero / Liu Kang
     picking Blade's $33 hung the game.) The same routine in every MK block: the
     first block found answers, whoever the CPU plays. Uses d0."""
-    table = [(SCORPION_ID_FIXED, sorted(KEEP))] + [(fid, sorted({m for *_, m in mv}))
+    table = [(SCORPION_ID_FIXED, sorted(KEEP))] * (SCORPION_ID_FIXED not in _DROP) + [(fid, sorted({m for *_, m in mv}))
                                                   for fid, mv in sorted(GENERIC_MOVES.items())
                                                   if fid not in (SCORPION_ID_FIXED, SHANG_ID)]
     # (not Shang: he takes his own branch below, ai_ns, and never reaches the table)
@@ -4007,6 +4011,8 @@ SUBZERO_ID = 20
 # 34-36 Scorpion, 37-39 Sub-Zero, 40-42 Sonya; 43-45, Goro, unused)
 MORPH_BLEND.update({fid: k for k, fid in enumerate((JOHNNY_ID, KANO_ID, RAIDEN_ID, LIUKANG_ID,
                                                     SCORPION_ID_FIXED, SUBZERO_ID, SONYA_ID))})
+for _i in _DROP:                  # (the flip's variants: Shang facing the slot's EC fighter doesn't morph)
+    MORPH_BLEND.pop(_i, None)
 # each MK fighter's own effect sheet (his projectile, Sub-Zero's held heads):
 # sheet numbers are global, so Blade's $44 in all of them collided (MK vs MK:
 # the head Sub-Zero holds drew as his opponent's bolt; Blade's gauntlet vs them)
@@ -7876,6 +7882,10 @@ GENERIC_MOVES = {
     11: [(BACK, FWD, HP, 0x34)],         # Shang Tsung: skull volley (MK: back, back, forward + HP; only the
                                          #  CPU plays him - this is for tests driving him as player 2)
 }
+
+
+for _i in _DROP:                  # (the flip's variants: the CPU filter (r_ai) leaves the slot's EC fighter's specials alone)
+    GENERIC_MOVES.pop(_i, None)
 
 
 def r_gmoves(a, fid):

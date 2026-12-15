@@ -57,7 +57,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `pico.py` | PicoDrive (a Sega CD with a 32X) as scd.py's Core, for the 32X checks. |
 | `scd.py` | Minimal libretro front-end for Genesis Plus GX: Sega CD, scriptable. |
 | `vdp.py` | Read the Genesis VDP out of a Genesis Plus GX savestate and render it. |
-| `duelstate.py` | Make build/states/duel.state: a 2-player Duel (player 2 standing still), saved the moment player 1 can move. `--stage` / `--mk-stage` / `--ec-stage chinwo|senator` put the fight on a stage. |
+| `duelstate.py` | Make build/states/duel.state: a 2-player Duel (player 2 standing still), saved the moment player 1 can move. `--stage` / `--mk-stage` / `--ec-stage chinwo|senator` put the fight on a stage; `--flip 1` with Chin Wo in Raiden's place. |
 | `cpuregs.py` | Both 68000s' registers, read from the Genesis Plus GX core itself (a debugging aid). |
 | `watchwrite.py` | Who writes a sub-CPU word? |
 
@@ -71,6 +71,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `ecprobe.py` | Record which sheet frames an EC fighter uses for each action, by playing the actions in a 2-player duel. |
 | `ecstage.py` | Eternal Champions CD stages: read, render and build NAME.BG / NAME.BGI. |
 | `mkstages.py` | MK CD's five other stages as EC stages in one stage mode (packed files, a dispatcher, each init's rest generated from MK's measured scroll bands), their tasks (MK's animations; MK's FIGHT! and FINISH HIM / HER as stage sprites; MK's FIGHT! voice), and the pick: an MK fighter's fight is on one of MK's six at random. |
+| `flip.py` | The flip: Chin Wo back in Raiden's place, switched with A on his select square. A second build without Raiden; its differing files in FLIP.PAK, a module that points the file table at them and swaps SUB's bytes at the next fight; the select switch (icon, versus name, palette, portrait) at GAME.DAT's end; Chin Wo's own Vendetta (CWVEND.PAK). |
 | `mkcinekills.py` | The remade Cinekills: EC's fatality movies ZK.1-13 replaced by the silent AI-made ones in data/cinekills/ (the eternal-kombat-cinekills submodule), each filled with its factory movie's sound read off your disc; without data/cinekills/, EC's own stay. |
 | `tym.py` | Test Your Might between Contest matches for an MK fighter (every third win): its screen (TYM.CO), the block, fighter and sound files, MK's music (track 23: the disc's 24, cdaudio.disc_track) and voices, and GAME.CO's hook. |
 | `stageinit.py` | A stage's init (SUB.BIN) moved after its file loads into its .BGI: bsr/bra out become jsr/jmp, branches re-aimed, its palette table with it. |
@@ -106,7 +107,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `scorpion_map.py` | Which MK pose stands in for each of Blade's poses. |
 | `throwsim.py` | EC's throw, simulated: where the victim is after each step (PLYR's step loop $19124, the victim's state $37 at $17EB8; docs/notes/2026-11.md "EC's throw step loop"). |
 | `usherdeath.py` | Play the Chicago Theater's Sudden Death (the usher's shotgun) on a loser and trace the death object's frames. |
-| `vendettacheck.py` | Play an EC fighter's Vendetta on an MK loser and save a frame strip. |
+| `vendettacheck.py` | Play an EC fighter's Vendetta on an MK loser and save a frame strip (`--flip`: with Chin Wo in Raiden's place). |
 
 ## tools/checks/: the suite
 
@@ -144,6 +145,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `pitcheck.py` | Does the Pit's fall work for every pairing? |
 | `stagepickcheck.py` | Which stage a fight is on, every case (bosses, EC vs EC, an MK fighter in the Contest, Duel and Tournament, the Duel's BACKGROUND SETTING, Reptile's match), running the built SUB.BIN's pick under unicorn. |
 | `restoredstagecheck.py` | EC's restored stages (Chin Wo's, the Senator's): a Duel on each (its card and music), its Overkill and Sudden Death on Shadow and on Kano to the round's end; Kano's Sudden Death on Riptide's ship; no sprite drawn from tile 0 in Chin Wo's Overkill (EC's striped box). |
+| `flipcheck.py` | The flip on the select screen: A on Raiden's square shows Chin Wo (icon, versus name), his fight (the flip applied, the health bar), the select screen again, A back to Raiden and his own fight; player 2's A; no switch on a square the other player has picked. |
 | `pitstartcheck.py` | Reptile's fight starts on the Pit's bottom (never a frame on the bridge with him there); a plain Pit fight stays on the bridge. |
 | `poolcheck.py` | No free effect object (patches.ec_object_pool): with EC's free count held at 0, fighters trade hits for 400 frames and the sub CPU and object list survive. |
 | `reptilecheck.py` | Reptile (fighter 26, MK's secret) in a duel against Kano on the Pit's bottom: his ice blast, slide and spear. |

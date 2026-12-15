@@ -438,6 +438,8 @@ def stale_files(ram, disc):
     moved files reads the wrong sectors (code loaded off by a sector, ...)."""
     names = ec_file_ids(disc.read_file('SUB.BIN'))
     where = disc.files()
+    fl = where.get('FLIP.PAK')            # (the flip on: entries point at its copies, tools/lib/flip.py)
+    in_flip = lambda lba: fl is not None and fl[0] <= lba < fl[0] + (fl[1] + 2047) // 2048
     out = []
     for i, n in enumerate(names):
         if n in where:
@@ -445,6 +447,6 @@ def stale_files(ram, disc):
             start, size = where[n]
             # (inside the file is fine: the MK stages' dispatcher points JET.BG / .BGI's entries at
             #  one stage's part of the pack, mkstages.py)
-            if not start <= lba < start + max(1, (size + 2047) // 2048):
+            if not start <= lba < start + max(1, (size + 2047) // 2048) and not in_flip(lba):
                 out.append((n, lba, start))
     return out
