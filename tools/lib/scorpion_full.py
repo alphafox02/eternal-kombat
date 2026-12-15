@@ -453,6 +453,9 @@ def pick(poses, k, n, action=''):
         raw = SPEAR_POSES[k]                        # (the capture's numbering: build dropped its stance poses)
         kept = KEPT.get('spear', list(range(p)))
         return min(range(len(kept)), key=lambda i: (abs(kept[i] - raw), kept[i] < raw))
+    cast = CAST_POSES.get((CFG['mk_dir'], action))
+    if cast and n == len(cast):                     # his cast, pose by pose on its 20 frames (CAST_POSES)
+        return KEPT.get(action, list(range(p))).index(cast[k])
     lead = stance_lead(poses) if action in JUMPS else 0
     cap = min(p - lead, CAP.get(action, DEFAULT_CAP))
     slot = 0 if n == 1 or cap == 1 else round(k * (cap - 1) / (n - 1))
@@ -467,6 +470,14 @@ def pick(poses, k, n, action=''):
 
 
 SPEAR_CLIPPED = set()          # spear poses whose head doesn't fit the tile cap (build fills it)
+# (fighter, cast) -> MK's pose (the capture's numbering) on each of the cast group's 20 frames (scorpion_map
+# 'spear', in order: Blade's $34 shows them a tick - 2 frames - each, the projectile flying from the 11th,
+# 42:2E). Spread evenly six poses showed: Liu Kang went from his stance into MK's crouch (8), held it
+# 8 frames, then straight to the flame at his hands (12). MK's ten wind-up poses one a tick (MK: 28 frames,
+# here 20 - EC's timing, the projectile's moment, kept): the turn (4-6), the reach back (7), the crouch (8),
+# the knee coming up (9, 10), the glow (11), the flame growing (12, 13); from the release his punch held (16:
+# 16-24 are one image once the bolt is cut). MK's 14 and 15 - the streak leaving - are the projectile's.
+CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 13) + (16,) * 10}
 # The spear group's frames (scorpion_map, in order) -> MK's pose (extracted/mk_moves/spear: 1-6 the wind-up,
 # 6-18 his arm out - the rope flying (7-14), the hit (15), the hold (16-18) - 19-26 leaning back on the
 # rope, 27-31 upright, pulling) at MK's moment of the move (mkinputs SPEAR_TICKS / SPEAR_FRAMES: the
