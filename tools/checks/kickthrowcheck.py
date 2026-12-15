@@ -130,11 +130,12 @@ def ec_call(c, slot):
     c.poke_prg(slot + HUMAN_SITE, EC_CALL)
 
 
-def cpu(c, disc, tmp, who, frames=2400):
-    """A CPU fighter (player 2) against Shadow walking in and kicking: his fight, with and without the trap."""
+def cpu(c, disc, tmp, who, frames=2400, settle=30):
+    """A CPU fighter (player 2) against Shadow walking in and kicking: his fight, with and without the trap.
+    The CPU's choices are random: started on another frame he may keep his distance the whole fight."""
     bad = []
     c.load_state(duel(disc, tmp, SHADOW, GRID[who], cpu=True))
-    c.run(30)
+    c.run(settle)
     snap = c.snapshot()
     traces = []
     for old in (False, True, False):
@@ -195,7 +196,10 @@ def main():
             for b in bad:
                 print(f'    {b}')
         for who in ('subzero', 'scorpion'):
-            bad, near, kinds = cpu(c, a.disc, tmp, who)
+            for settle in (30, 37, 53):          # a fight he spends at a distance is retried from a later frame
+                bad, near, kinds = cpu(c, a.disc, tmp, who, settle=settle)
+                if not bad or not bad[-1].startswith('the CPU fight showed too little') or len(bad) > 1:
+                    break
             fails += len(bad)
             print(f'a CPU {who}\'s fight ({near} frames up close, {kinds} moves) the same with the routine a trap -> {"ok" if not bad else "FAIL"}')
             for b in bad:
