@@ -11,6 +11,10 @@ dazed (EC's dizzy, $1F), the poses drawn ($1C) must
   - be his 7 sway poses, in MK's order, round and round;
   - each be held as MK holds it (8-12 frames). A pose shown for a frame or two
     is EC's own dizzy loop cutting into the sway (mkinputs.dizzy_hold).
+His pose from before the daze (EC's: the hit reaction ends in his stance, and
+the winner's FINISH HIM starts the daze a tick or more later) may be drawn once
+more in the daze's second frame: SUB.BIN $11E3E writes $1C from the frame its
+sprites were last built with, a frame behind. That is not a pose of the daze.
 
     dazecheck.py FIGHTER [--as-p2] [--state STATE] [--disc CUE]
 """
@@ -63,20 +67,24 @@ def main():
     c.buttons[port] = {'x'}
     c.run(4)
     c.buttons[port] = set()
-    drawn, start = [], None
+    drawn, start, before = [], None, None
     for f in range(90 + WATCH):
         c.run(1)
         r = c.prg_ram()
         if W(r, me + 0xBE) & 0x7FFF != mkinputs.DIZZY:
             if start is not None:
                 break
+            before = W(r, me + 0x1C)
             continue
         if start is None:
             start = f
         if f - start >= WATCH:
             break
-        if not drawn or drawn[-1][1] != W(r, me + 0x1C):
-            drawn.append((f, W(r, me + 0x1C)))
+        p = W(r, me + 0x1C)
+        if drawn and p == before and f <= start + 1:
+            continue                       # (his pose before, a frame behind: not the daze's)
+        if not drawn or drawn[-1][1] != p:
+            drawn.append((f, p))
     if not a.state:
         os.remove(state)
         os.rmdir(os.path.dirname(state))
