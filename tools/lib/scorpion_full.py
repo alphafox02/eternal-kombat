@@ -485,9 +485,20 @@ SPEAR_CLIPPED = set()          # spear poses whose head doesn't fit the tile cap
 # arms out. MK's (24 frames to the ice leaving, here 20): the turn (6), down into a crouch (7, 8), up with his
 # hands together (9), the step into the lunge (10), arms out (11), the ice forming (12, MK's longest); from the
 # release his arms out held (11: 14-21 are its image; 13, the ice leaving, is the projectile's).
+# Raiden's lightning: spread evenly, a pause in his stance, the sparks at his hands held, then the stream from
+# them held. MK's (29 frames to the stream leaving, here 20): down into a crouch (2), the turn (3), low (4),
+# rising with the sparks (5, MK's longest), the sparks growing round his hands (6-9), the stream from them (10,
+# 11); from the release his arms out held (13: 13-18 are one image once the ball is cut; 12, the stream
+# leaving, is the projectile's). MK's 3 again between 4 and 5 is left out.
+# Sonya's energy rings: spread evenly, about six (the turn, her fists in, the punch, the rings at her fist).
+# MK's (34 frames to the rings leaving, here 20): the turn (7), her arm coming up (8), the big swing (9, MK's
+# longest: two ticks), her fists in (10), the punch (11, 12, 13), the rings forming at her fist (14, 15); from
+# the release her punch held (16: 16-22 are one image once the rings are cut). MK's 8 again after 9 is left out.
 CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 13) + (16,) * 10,
               ('mk_moves_subzero', 'iceblast'): (6, 7, 8, 9, 9, 10, 11, 12, 12, 12) + (11,) * 10,
-              ('mk_moves_johnny', 'greenbolt'): (1, 2, 3, 4, 4, 5, 6, 7, 7, 8) + (10,) * 10}
+              ('mk_moves_johnny', 'greenbolt'): (1, 2, 3, 4, 4, 5, 6, 7, 7, 8) + (10,) * 10,
+              ('mk_moves_raiden', 'lightning'): (2, 3, 4, 5, 6, 7, 8, 9, 10, 11) + (13,) * 10,
+              ('mk_moves_sonya', 'rings'): (7, 8, 9, 9, 10, 11, 12, 13, 14, 15) + (16,) * 10}
 # The spear group's frames (scorpion_map, in order) -> MK's pose (extracted/mk_moves/spear: 1-6 the wind-up,
 # 6-18 his arm out - the rope flying (7-14), the hit (15), the hold (16-18) - 19-26 leaning back on the
 # rope, 27-31 upright, pulling) at MK's moment of the move (mkinputs SPEAR_TICKS / SPEAR_FRAMES: the
