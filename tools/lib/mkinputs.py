@@ -3178,6 +3178,46 @@ def flykick_plan(mk_dir):
     return steps, pins, FLYKICK_SPEED
 
 
+# Johnny's shadow kick (back, forward + LK) on Blade's dash ($35; its own 7 steps showed 7 of MK's
+# poses in 32 frames: no turn, no leg coming up, the shadows' spread and return in 4). MK's timeline
+# (extracted/mk_moves_johnny/shadowkick, order.txt: ~58 frames off the stance) on a script of his own
+# (shadow_plan): (MK pose, ticks of 2 frames, slot (Blade numbering), step flags, hit). The turn and
+# the knee on the spot ($0002, as Blade's first steps), the kick flying ($0402: the header's speed)
+# while the shadows spread and close, the strike on 41:62 (Blade's strike box: the only frame of the
+# dash with one), then the kick held, the pull back and his stance. 41:30 -> 41:31 one tick each:
+# the overflow object (emit_johnny_shadow) shows pose 15's clipped shadows on 41:31. MK's poses
+# 9-14 and 16-21 are wider than a frame can unpack (TILE_CAP): not shown.
+SHADOW_STEPS = ((1, 2, 0x4116, 0x0002, False), (2, 3, 0x4117, 0x0002, False),
+                (5, 1, 0x4329, 0x0402, False), (7, 2, 0x4328, 0x0402, False),
+                (8, 1, 0x4130, 0x0402, False), (15, 1, 0x4131, 0x0402, False),
+                (22, 6, 0x4162, 0x0402, True), (26, 2, 0x4132, 0, False),
+                (29, 2, 0x4327, 0, False), (32, 1, 0x4326, 0, False), (34, 2, 0x4134, 0, False),
+                (35, 3, 0x4161, 0, False), (36, 3, 0x4135, 0, False))
+SHADOW_SPEED = 7              # px a frame flying (11 ticks: ~154 px; Blade's dash 10 for 8 ticks, ~160)
+
+
+def shadow_plan(mk_dir):
+    """(script bytes in Blade's numbering, art pins) for Johnny's shadow kick on move $35."""
+    from inputs import ROOT
+    co = open(os.path.join(ROOT, 'extracted', 'ec_us', 'BLA.CO'), 'rb').read()
+    head = 0x4F74                        # Blade's dash: table slot $D4, 7 steps
+    assert co[head:head + 4] == bytes.fromhex('00d40006') and co[head + 4:head + 8] == bytes.fromhex('000a0000')
+    hit = co[head + 20 + 12 * 4 + 10:head + 20 + 12 * 5]       # its 41:62 step's hit data
+    assert co[head + 20 + 12 * 4:head + 22 + 12 * 4] == b'\x41\x62' and hit != b'\0\0'
+    hdr = bytearray(co[head:head + 20])
+    hdr[2:4] = (len(SHADOW_STEPS) - 1).to_bytes(2, 'big')
+    hdr[4:8] = (SHADOW_SPEED << 16).to_bytes(4, 'big')
+    steps = b''.join(struct.pack('>HHHHH', f, n, 0, 0, fl) + (hit if h else bytes(2))
+                     for _, n, f, fl, h in SHADOW_STEPS)
+    term = bytes(co[head + 20 + 12 * 7:head + 20 + 12 * 8])     # Blade's: $00D8 ...
+    assert int.from_bytes(term[:2], 'big') < 0x100
+    slots = {}
+    for k, _, f, _, _ in SHADOW_STEPS:
+        assert slots.setdefault(f, k) == k, f'shadow kick: {f:X} holds two poses'
+    pins = [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for f, k in slots.items()]
+    return bytes(hdr) + steps + term, pins
+
+
 FLYKICK_BACK = 6                       # px a tick: after it connects MK's kick floats back (measured on MK CD:
                                        #  ~56 px in 25 frames, then still) ...
 FLYKICK_AFTER = 16                     # ticks: ... held in the air 38 frames from the contact, then the landing
@@ -3309,7 +3349,7 @@ def jump_plan(mk_dir):
     used = sorted(set(tf))
     taken = set(hit_plan(mk_dir)[0]) | set(throw_plan(mk_dir)[0])
     for fn, d in ((rtele_plan, 'mk_moves_raiden'), (ice_plan, 'mk_moves_subzero'), (leg_plan, 'mk_moves_sonya'),
-                  (flykick_plan, 'mk_moves_liukang')):
+                  (flykick_plan, 'mk_moves_liukang'), (shadow_plan, 'mk_moves_johnny')):
         if mk_dir == d:
             taken |= {int(e.split('=')[0].replace(':', ''), 16) for e in fn(mk_dir)[1]}
     free = _free_slots(mk_dir, taken)
@@ -3400,7 +3440,7 @@ def kd_plan(mk_dir, action='knockdown'):
         return used if len(used) <= n else [used[round(i * (len(used) - 1) / (n - 1))] for i in range(n)]
     taken = set(hit_plan(mk_dir)[0]) | set(throw_plan(mk_dir)[0])
     for fn, dd in ((rtele_plan, 'mk_moves_raiden'), (ice_plan, 'mk_moves_subzero'), (leg_plan, 'mk_moves_sonya'),
-                   (flykick_plan, 'mk_moves_liukang')):
+                   (flykick_plan, 'mk_moves_liukang'), (shadow_plan, 'mk_moves_johnny')):
         if mk_dir == dd:
             taken |= {int(e.split('=')[0].replace(':', ''), 16) for e in fn(mk_dir)[1]}
     if MK_DIR_BY_ID.get(KANO_ID) and any(MK_DIR_BY_ID[f] == mk_dir for f in JUMP_FIGHTERS):
@@ -3521,7 +3561,7 @@ def kick_plan(mk_dir):
         hslot.setdefault(mkscripts._key(H[int(k)]), int(f.replace(':', ''), 16))
     taken = set(hcalls) | set(throw_plan(mk_dir)[0])
     for fn, dd in ((rtele_plan, 'mk_moves_raiden'), (ice_plan, 'mk_moves_subzero'), (leg_plan, 'mk_moves_sonya'),
-                   (flykick_plan, 'mk_moves_liukang')):
+                   (flykick_plan, 'mk_moves_liukang'), (shadow_plan, 'mk_moves_johnny')):
         if mk_dir == dd:
             taken |= {int(e.split('=')[0].replace(':', ''), 16) for e in fn(mk_dir)[1]}
     if any(MK_DIR_BY_ID[f] == mk_dir for f in JUMP_FIGHTERS):
@@ -5156,6 +5196,7 @@ def szf_head_offsets():
     import json
     from inputs import ROOT
     import numpy as np
+    import scorpion_full as sf
     d = os.path.join(ROOT, 'extracted', 'mk_moves_subzero')
     anc = json.load(open(os.path.join(d, 'fatality', 'anchors.json')))
     vic = np.load(os.path.join(d, 'fatality_victim', 'rgb.npy'))
@@ -5175,7 +5216,9 @@ def szf_head_offsets():
             out.append((0, 0))
             continue
         cx, cy = blobs[0]
-        out.append((round((cx - anc[p][0]) * 1.08), round((cy + SZF_HEAD_UP - anc[p][1]) * 1.08)))
+        # (his poses are drawn FOOT_DROP lower than MK's feet line - scorpion_full.kept_window: the head
+        #  goes down with them, else it floated 7 px above the spine in his hand)
+        out.append((round((cx - anc[p][0]) * 1.08), round((cy + SZF_HEAD_UP - anc[p][1]) * 1.08) + sf.FOOT_DROP))
     return out
 TAIL_FIGHTERS = (SUBZERO_ID, JOHNNY_ID, RAIDEN_ID, LIUKANG_ID, SONYA_ID, KANO_ID, REPTILE_ID)   # (+ FATALS: their fatality data)
 
@@ -7989,6 +8032,8 @@ def generic_block(fid, sheet_shift, mk_dir, sounds=None):
             scripts[RTELE_MOVE] = rtele_plan(mk_dir)[0]
         if fid == REPTILE_ID:
             scripts[ICE_MOVE] = ice_plan(mk_dir)[0]
+        if fid == JOHNNY_ID:
+            scripts[0x35] = shadow_plan(mk_dir)[0]     # his shadow kick: MK's timeline, a script of its own
         if fid == SHANG_ID:
             scripts[0x34] = skull_plan(mk_dir)[0]     # his cast: 11 held for the volley
             scripts.update(glide_scripts(mk_dir))     # his walks: MK's glide

@@ -66,8 +66,7 @@ JOHNNY = Spec(key='johnny', name='JOHNNY CAGE', host='MON', host_id=18, mk_dir='
               exact=False, strip=False, blood=True, alt='dim',
               # down + Z: MK1's split punch (tools/lib/mkmoves.py crouch_z 5 split, 7 punch, 8 back up)
               extra=[('crouch_z', ['42:05=5', '42:06=7', '42:07=8']),
-                     ('shadowkick', ['41:16=1', '41:17=8', '41:30=8', '41:31=15',
-                                     '41:32=22', '41:62=29', '41:34=34', '41:35=36', '41:61=36'])]
+                     ('shadowkick', __import__('mkinputs').shadow_plan('mk_moves_johnny')[1])]   # MK's timeline
                     + __import__('mkinputs').jcf_pins(),     # his decapitation (mkinputs.emit_gfatal)
               # his home stage (Zuni's circus) animates entries 3, 4, 7, 8, 9 of his
               # palette line: keep off them. His MK palette has black three times
