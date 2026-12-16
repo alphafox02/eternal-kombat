@@ -16,8 +16,9 @@ docs/research/engine_room_research.md) and runs it: the file table entries and S
 mode. The module is read again for every switch, so nothing has to stay at $43C00.
 
 Disc sectors inside files (the stage packs' records, the Senator's SEN1.OD helper: mkstages; the
-Vendetta loaders' packs: VLOAD_TAG) are the variant disc's in the variant's files: they are translated to
-this disc's (a file's own sector, or its place in FLIP.PAK).
+Vendetta loaders' packs: VLOAD_TAG; an MK fighter's fatality poses, <HOST>SW.PAK: SWAP_TAG in his .PL's
+tail) are the variant disc's in the variant's files: they are translated to this disc's (a file's own
+sector, or its place in FLIP.PAK).
 
     MODE byte: the flip code's first byte (FLIP_AT: the target of the bsr at $AD2C, less 2); APPLIED
     the next. Bit 0 Chin Wo, bit 1 the Senator.
@@ -61,6 +62,7 @@ UNLOCK = (0xBC6C - 0x6000, 0xBC84 - 0x6000)   # SUB: move.l #mask,$1CC8(a6) / $1
                                   # unlocked slots (the variant's lacks the flipped slot's bit): run at start-up
                                   # unless $142D bit 0 is set (a reset with the variant's bytes would lock it)
 VLOAD_TAG = b'EKVL'               # a variant module's Vendetta loader ends with it and its pack's sector
+SWAP_TAG = b'EKSW'                # (mkinputs.SWAP_TAG) sw_load's: its SW.PAK's sector next, in his .PL's tail
 
 
 def keys(mode):
@@ -130,7 +132,24 @@ def translated(norm, var, sectors):
     elif max(len(norm), len(var)) > 65536:
         return bytes(out)                 # (art and the like: no disc sectors in them)
     else:
-        ops = _opcodes(norm, var)
+        ops = list(_opcodes(norm, var))
+        # (a sector the byte diff splits - 0C 0A to 0A EC: delete 0C, keep 0A, insert EC - is no
+        # same-size replace: the changes with less than a long's equal bytes between are joined, and
+        # where the join is the same size in both, it is looked at as one)
+        groups, cur = [], None
+        for op, i1, i2, j1, j2 in ops:
+            if op == 'equal':
+                if cur and i2 - i1 >= 4:
+                    groups.append(cur)
+                    cur = None
+                continue
+            if cur:
+                cur = [cur[0], i2, cur[2], j2]
+            else:
+                cur = [i1, i2, j1, j2]
+        if cur:
+            groups.append(cur)
+        ops += [('replace', i1, i2, j1, j2) for i1, i2, j1, j2 in groups]
     for op, i1, i2, j1, j2 in ops:
         if op != 'replace' or i2 - i1 != j2 - j1:
             continue
@@ -142,6 +161,18 @@ def translated(norm, var, sectors):
             if n != v and sectors(v) == n:
                 out[b:b + 4] = norm[a:a + 4]
     return bytes(out)
+
+
+def missed(norm, var, sectors):
+    """The offsets where var (translated) still holds a variant sector whose translation is norm's value
+    there: a sector translated() did not see (same-place offsets: up to the shorter's end)."""
+    out = []
+    for o in range(min(len(norm), len(var)) - 3):
+        if norm[o:o + 4] != var[o:o + 4]:
+            v = int.from_bytes(var[o:o + 4], 'big')
+            if v and sectors(v) == int.from_bytes(norm[o:o + 4], 'big'):
+                out.append(o)
+    return out
 
 
 def runs(norm, var, skip):
@@ -583,8 +614,10 @@ def patch(ec, found):
         vfiles[m] = vds[m].files()
         var[m] = {n: vds[m].read_file(n) for n in names}
         extra[m] = [n for n in vfiles[m] if n not in nfiles]          # the variant's own files (the packs)
-        for n in extra[m]:
-            var[m][n] = vds[m].read_file(n)
+        for n in extra[m] + [n for n in vfiles[m] if n.endswith('SW.PAK') and n in nfiles]:
+            var[m][n] = vds[m].read_file(n)           # (and the fatality poses' files: no file id, so
+            if n in nfiles and n not in norm:         # not in names; a copy in FLIP.PAK if they differ)
+                norm[n] = ec.read_file(n)
         for n in var[m]:                  # the variant's disc times: zeros, as this build's are till cd_times
             b = bytearray(var[m][n])
             for tag, size in CD_TAGS:
@@ -593,7 +626,7 @@ def patch(ec, found):
                     b[k + 4:k + 4 + size] = bytes(size)
             var[m][n] = bytes(b)
         vds[m].close()
-    assert not set().union(*extra.values()) & set(names)
+    assert not set().union(*extra.values()) & set(norm)
     # the files that differ, the variant's sectors translated (to this disc's, or to their place in
     # FLIP.PAK: after the module's msecs sectors, each different copy once; add_file appends to the data
     # track at its end)
@@ -614,6 +647,10 @@ def patch(ec, found):
                     if k >= 0 and f[k:k + 4] == VLOAD_TAG:    # a Vendetta loader's pack
                         x = tr(int.from_bytes(f[k + 4:], 'big'))     # (None till the pack is placed)
                         f = f[:k + 4] + (x or 0).to_bytes(4, 'big')
+                    k = v.find(SWAP_TAG) if n.endswith('.PL') else -1
+                    if k >= 0:                # his fatality poses' SW.PAK (a .PL of another size is
+                        x = tr(int.from_bytes(v[k + 4:k + 8], 'big'))     # left untranslated above)
+                        f = f[:k + 4] + (x or 0).to_bytes(4, 'big') + f[k + 8:]
                     fixed[m][n] = f
                 diff[m] = [n for n in fixed[m] if fixed[m][n] != norm.get(n)]
             placed, o, new = {}, base + msecs, {}
@@ -634,6 +671,8 @@ def patch(ec, found):
         vss = []
         for m in MODES:
             vs = bytearray(translated(sub, vsub[m], Sectors(vfiles[m], where[m])))
+            bad = missed(sub, vs, Sectors(vfiles[m], where[m]))
+            assert not bad, f'flip: SUB.BIN mode {m}: variant sectors left at ' + ' '.join(f'${0x6000 + o:X}' for o in bad)
             for o2 in UNLOCK:                 # the unlock mask stays this build's (the slots are selectable in all)
                 assert sub[o2:o2 + 2] == vs[o2:o2 + 2] == b'\x2d\x7c', 'flip: the unlock mask moved'
                 vs[o2 + 2:o2 + 6] = sub[o2 + 2:o2 + 6]
@@ -648,6 +687,19 @@ def patch(ec, found):
         if secs(mod) == msecs:
             break
         msecs = secs(mod)
+    nsw = 0
+    for m in MODES:                       # each copied .PL's fatality poses: the variant's own SW.PAK's bytes
+        for n in diff[m]:
+            k = var[m][n].find(SWAP_TAG) if n.endswith('.PL') else -1
+            if k < 0:
+                continue
+            v = int.from_bytes(var[m][n][k + 4:k + 8], 'big')
+            sw = [w for w, (l, _) in vfiles[m].items() if l == v and w.endswith('SW.PAK')]
+            assert len(sw) == 1 and sw[0] in where[m], f'flip: {n}\'s SW.PAK in mode {m}'
+            x = int.from_bytes(fixed[m][n][k + 4:k + 8], 'big')
+            assert x == where[m][sw[0]] and fixed[m][sw[0]] == var[m][sw[0]], \
+                f'flip: {n} reads its fatality poses from {x}, not its {sw[0]} (mode {m})'
+            nsw += 1
     pack = bytearray(mod + bytes(-len(mod) % 2048))
     order = sorted(placed.items(), key=lambda kv: kv[1])
     for b, lba in order:
@@ -663,6 +715,7 @@ def patch(ec, found):
         print(f'        mode {m} ({"+".join(q.who for q in SQUARES if m & q.bit)}): {len(diff[m])} files')
     print(f'        FLIP.PAK at {lba}: module {len(mod)} bytes, {len(order)} copies of {len(PACK_OFF)} files '
           f'({len(pack) // 2048} sectors): ' + ' '.join(sorted(PACK_OFF)))
+    print(f'        {nsw} copied .PLs read their fatality poses from their own SW.PAK (checked)')
     print(f'        SUB.BIN: {len(sub_runs)} runs, {sum(len(bs[0]) for _, bs in sub_runs)} bytes')
     # the hook
     org, end = mkstages.ROOM_FREE

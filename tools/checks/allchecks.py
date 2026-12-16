@@ -63,6 +63,8 @@ def T(name):
             return p
     raise FileNotFoundError(name)
 FIGHTERS = {'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'kano': 18, 'johnny': 19}
+SWAP = ('sonya', 'raiden', 'johnny')    # their fatality's poses read from the disc (patches: swap=True)
+FLIPPED = ('raiden', 'scorpion')        # the flip's squares (tools/lib/flip.py SQUARES)
 
 
 PROGRESS = os.path.join(ROOT, 'build', 'allchecks.progress')
@@ -226,7 +228,8 @@ def main():
         jobs.append((f'{who} daze (P1)', PY + [T('dazecheck.py'), who]))
         jobs.append((f'{who} daze (P2)', PY + [T('dazecheck.py'), who, '--as-p2']))
         effects = ['--check-raiden-effects', '--stage', '1B'] if who == 'raiden' else []
-        jobs.append((f'{who} fatality (P1)', PY + [T('mkfatalitycheck.py'), who] + effects))
+        after = ['--after', '2400'] if who in SWAP else []      # (and the next fight's start: his poses back)
+        jobs.append((f'{who} fatality (P1)', PY + [T('mkfatalitycheck.py'), who] + effects + after))
         jobs.append((f'{who} fatality (P2)', PY + [T('mkfatalitycheck.py'), who, '--as-p2', '--other-punch'] + effects))
         jobs.append((f'{who} fatality on Blast', PY + [T('mkfatalitycheck.py'), who, '--p2', '14']))
         jobs.append((f'{who} fatality on Thanatos', PY + [T('mkfatalitycheck.py'), who, '--p2', '15', '--unlock', '16']))
@@ -234,7 +237,14 @@ def main():
         # (both slots hold his block: player 2's win must still reach his own; stage $11,
         #  not his own - on the Pit the jab can knock the dazed loser off the bridge)
         jobs.append((f'{who} mirror fatality (P2)', PY + [T('mkfatalitycheck.py'), who, '--p2', str(grid),
-                                                         '--as-p2', '--stage', '11']))
+                                                         '--as-p2', '--stage', '11'] + after))
+        if who == 'kano':                # (the flip's copy of the stage records: the next fight on MK's first)
+            jobs.append(('kano fatality, the flip in mode 3, the next fight on the Courtyard',
+                         PY + [T('mkfatalitycheck.py'), who, '--flip', '3', '--mk-stage', 'courtyard', '--after', '2400',
+                               '--want-fight']))
+        if who in SWAP and who not in FLIPPED:     # (his .PL is the flip's copy then: its own SW.PAK sector)
+            jobs.append((f'{who} fatality, the flip in mode 3 (P1)', PY + [T('mkfatalitycheck.py'), who,
+                                                                          '--flip', '3'] + after))
         if not a.quick:
             jobs.append((f'{who} vs the CPU', PY + [T('fightcheck.py'), 'cpu', str(grid)]))
             jobs.append((f'{who} Pit fall', PY + [T('pitcheck.py'), f'{grid}:0']))

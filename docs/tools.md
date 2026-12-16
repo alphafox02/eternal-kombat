@@ -83,7 +83,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | `mkendings.py` | MK CD's endings (the story after beating Shang Tsung) for EC's ending scroller (patches.mk_endings). |
 | `mkfatality_capture.py` | Capture an MK CD fatality from the user's MK disc: the winner (palette line 0) and the victim (line 1), each indexed in his own palette, frame by frame. |
 | `mkfatality_subzero.py` | Capture Sub-Zero's MK fatality (the spine rip) from the MK disc, frame by frame. |
-| `mkfatalitycheck.py` | End-to-end check of an MK fighter's fatality in a real 2-player duel, on any opponent: FINISH HIM, the input, the finisher, no freeze. |
+| `mkfatalitycheck.py` | End-to-end check of an MK fighter's fatality in a real 2-player duel, on any opponent: FINISH HIM, the input, the finisher, no freeze. With `--after N`, the next fight too, and for a fighter whose fatality poses are read from the disc (`<HOST>SW.PAK`), that his fight poses are back byte for byte. `--flip M` fights with the Chin Wo/Senator switch in mode M (its copies of the files); `--mk-stage S` puts both fights on MK's stage S; `--want-fight` fails unless the next fight starts; `--save` keeps the end state. |
 | `mkfatalsound.py` | Record the sound effects of MK CD's Sub-Zero spine rip, from the user's MK disc, lined up with MK's fatality music (CD track 13). |
 | `mkinputs.py` | The MK fighters' behaviour in Eternal Champions, as 68000 code: inputs, specials, voice, CPU. |
 | `mkmoves.py` | Capture a fighter's MK poses action by action, from a 2-player MK match where player 2 stands still (build/states/mk_2p.state: Scorpion vs Sub-Zero). |

@@ -62,19 +62,28 @@ def main():
     ap.add_argument('--after', type=int, default=0,
                     help='then N frames more, Start pressed now and then: into the next fight (its pictures '
                          'join the sheet; both fighters\' $2A printed: a player-2 win must leave player 1 able to draw)')
+    ap.add_argument('--flip', type=int, default=0, help="the flip's mode (duelstate.py --flip: 1 Chin Wo, 2 the "
+                    "Senator, 3 both): the other fighters' files are then its copies (FLIP.PAK)")
+    ap.add_argument('--mk-stage', help="duelstate.py --mk-stage (courtyard, gates, ...): the pick's tables say it, "
+                    "so the next fight (--after) is there too")
+    ap.add_argument('--want-fight', action='store_true', help='with --after: fail unless the next fight is on')
+    ap.add_argument('--save', help='save the emulator state here at the end (to look into a failure)')
     a = ap.parse_args()
     if a.check_raiden_effects and a.who != 'raiden':
         ap.error('--check-raiden-effects requires raiden')
     os.makedirs(os.path.join(ROOT, 'build', 'states', 'checks'), exist_ok=True)
     state = os.path.join(ROOT, 'build', 'states', 'checks', f'fatal_{a.who}_{a.p2}{"_p2" if a.as_p2 else ""}'
-                         f'{"_s" + a.stage if a.stage else ""}{"_cpu" if a.cpu else ""}{"_u" + a.unlock if a.unlock else ""}.state')
+                         f'{"_s" + a.stage if a.stage else ""}{"_cpu" if a.cpu else ""}{"_u" + a.unlock if a.unlock else ""}'
+                         f'{"_flip" + str(a.flip) if a.flip else ""}{"_" + a.mk_stage if a.mk_stage else ""}.state')
     if not os.path.exists(state):
         me = GRID[a.who] + (1 if '16' in a.unlock.split(',') and GRID[a.who] >= 15 else 0)   # (Thanatos at 15)
         p1, p2 = (a.p2, me) if a.as_p2 else (me, a.p2)
         subprocess.run([sys.executable, '-P', '-E', os.path.join(ROOT, 'tools', 'lib', 'duelstate.py'),
                         '--p1', str(p1), '--p2', str(p2), '--out', state]
                        + (['--stage', a.stage] if a.stage else []) + (['--cpu'] if a.cpu else [])
-                       + (['--unlock', a.unlock] if a.unlock else []), check=True)
+                       + (['--unlock', a.unlock] if a.unlock else [])
+                       + (['--flip', str(a.flip)] if a.flip else [])
+                       + (['--mk-stage', a.mk_stage] if a.mk_stage else []), check=True)
     global P1, P2
     port = 0
     if a.as_p2:                                   # (the roles swap: he's the object at P2, pad 2)
@@ -202,11 +211,19 @@ def main():
         fight = 0 < W(q, 0x2E188 + 0x76) <= 104 and 0 < W(q, 0x2E330 + 0x76) <= 104
         print(f'after {a.after} frames: {"a fight" if fight else "no fight"}; player 1 $2A ${W(q, 0x2E188 + 0x2A):04X}, '
               f'player 2 $2A ${W(q, 0x2E330 + 0x2A):04X}; $20 ${W(q, 0x2E188 + 0x20):04X} / ${W(q, 0x2E330 + 0x20):04X}')
+        if a.want_fight:
+            ok = ok and fight
+        swapped = swap_back(c, a.who, P1 == 0x2E188, a.p2, a.flip)
+        if swapped is not None:                    # (a fighter whose fatality reads its poses: scorpion_full SWAP)
+            print(f'his fight-only poses (read over by his fatality\'s) back in the next fight: {"yes" if swapped else "NO"}')
+            ok = ok and fight and swapped
     print(f'finisher type $1CD4 = {kind} (3 = finisher), loser health {hp}, '
           f'longest still picture {stuck} frames -> {"ok" if ok else "FAILED"}')
     if a.who == 'sonya':
         print(f'Sonya victim animation: flames {"seen" if fire_seen else "MISSING"}, '
               f'skeleton {"seen" if bones_seen else "MISSING"}')
+    if a.save:
+        c.save_state(a.save)
     if rec:
         rec.close()
     from PIL import Image
@@ -218,6 +235,27 @@ def main():
     o.save(out)
     print(os.path.relpath(out, ROOT))
     sys.exit(0 if ok else 1)
+
+
+def swap_back(c, who, p1, p2_presses, mode=0):
+    """None for a fighter without a SWAP set, else whether the fight-only banks at his .PL's end (the last
+    bytes of his .PL: as many as his <host>SW.PAK's, less its 4) hold his fight set again (P1's .PL in Word
+    RAM at $81800, P2's at $51800 - a mirror match: one, P1's). With the flip on (mode), his .PL is the
+    flip's copy: the one the build without its fighters made (build/flip_work; its end is the same)."""
+    import disc, patches, flip
+    host = next(s for s in patches.MK_SPECS if s.key == who).host
+    d = disc.Disc(os.path.join(ROOT, 'build', 'Eternal Kombat', 'Eternal Kombat.cue'))
+    if f'{host}SW.PAK' not in d.files():
+        return None
+    if mode:
+        d = disc.Disc(os.path.join(ROOT, 'build', 'flip_work', '+'.join(flip.keys(mode)), 'Eternal Kombat.cue'))
+    pl, n = d.read_file(f'{host}.PL'), d.files()[f'{host}SW.PAK'][1] - 4
+    mirror = p2_presses == GRID[who]
+    if p1 or mirror:
+        mem = c.word_ram()[0x1800:0x1800 + len(pl)]
+    else:
+        mem = c.prg_ram()[0x51800:0x51800 + len(pl)]
+    return mem[len(pl) - n:] == pl[len(pl) - n:]
 
 
 if __name__ == '__main__':

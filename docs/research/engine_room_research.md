@@ -549,6 +549,26 @@ Each is safe to try on a branch: none touches the default build until its checks
   full fighters) or the stage dispatcher into it. Verify with that fighter's checks and `allchecks`.
 - This is the step that Route A, Route B and more stages all wait on.
 
+### 4. Done: the fatality's poses read from the disc (Sonya, Raiden, Johnny)
+
+- An MK fighter's fatality-only poses (`scorpion_full.FATAL_ACTIONS`) no longer sit in his
+  fight art. They are packed into banks numbered as banks of poses he uses only in a fight
+  (`SWAP_SAFE`: throws, jumps, specials). The fight's set goes at the end of his `.PL` (after
+  its tail); the fatality's set is a disc file, `<HOST>SW.PAK` (`OWLSW.PAK`, `CHWSW.PAK`,
+  `MONSW.PAK`).
+- When the fatality starts (`gk_load`, in the loser's move task) an 8-byte call runs
+  `sw_load` in the `.PL`'s tail (`mkinputs.swap_load_code`). It borrows file id `$48`'s
+  table entry and cache entry, reads the file over the fight's set (`$65C8`), and puts both
+  back. The game reads the whole `.PL` again for the next match, so the fight's poses come
+  back on their own (`mkfatalitycheck --after` checks this, byte for byte).
+- The CD's DMA writes to a destination that is a multiple of 8. A read 6 bytes off it lands
+  early, and EC's chunk walk then reads garbage and crashes. The fight's set therefore starts
+  8-aligned, with 4 zero bytes before it (the file's first 4 bytes).
+- Art room gained (the build's figures): Sonya 28.0 KB, Raiden 17.5 KB, Johnny 19.2 KB (before his green
+  bolt's 4.6 KB). The cost is about a second's pause as the fatality starts.
+- The flip's copies of a `.PL` (`flip.py`) carry the variant disc's sector for the file;
+  `flip.patch` translates it with `SWAP_TAG` and checks each copy at build time.
+
 ## Not determined
 
 - How long the live head of each staged sound file is (`$4A000`, `$4C800`), over every sound

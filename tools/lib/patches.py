@@ -34,7 +34,7 @@ SCORPION = Spec(key='scorpion', name='SCORPION', host='SEN', host_id=22, mk_dir=
 # Raiden: Chin Wo's slot (CHW, id 19, sheets from $72). First version: Blade's
 # moves and code with Raiden's MK poses - Blade's projectile is his lightning,
 # Blade's dash his torpedo. Actions not captured for him borrow these:
-RAIDEN = Spec(key='raiden', name='RAIDEN', host='CHW', host_id=19, mk_dir='mk_moves_raiden', ai='CHW.AI',
+RAIDEN = Spec(key='raiden', name='RAIDEN', host='CHW', host_id=19, mk_dir='mk_moves_raiden', ai='CHW.AI', swap=True,
               win=(0xCB64, b'   CHIN WO\0', b'    RAIDEN\0'), sheet_base=0x72,
               aliases={'spear': 'lightning', 'teleport_mk': 'torpedo', 'lying': 'knockdown',
                        'jumpup_c': 'jump_c', 'jumpup_a': 'jump_a', 'fatality': 'torpedo',
@@ -58,7 +58,7 @@ RAIDEN = Spec(key='raiden', name='RAIDEN', host='CHW', host_id=19, mk_dir='mk_mo
 # First versions like Raiden's: Blade's moves with their MK poses - Blade's
 # projectile is Johnny's green bolt / Sub-Zero's ice blast, his dash Johnny's
 # shadow kick / Sub-Zero's slide.
-JOHNNY = Spec(key='johnny', name='JOHNNY CAGE', host='MON', host_id=18, mk_dir='mk_moves_johnny', ai='MONK.AI',
+JOHNNY = Spec(key='johnny', name='JOHNNY CAGE', host='MON', host_id=18, mk_dir='mk_moves_johnny', ai='MONK.AI', swap=True,
               win=(0xCB5A, b'    ZUNI\0', b' J. CAGE\0'), sheet_base=0xD9, src_ids=list(range(0x236, 0x242, 2)),
               aliases={'spear': 'greenbolt', 'teleport_mk': 'shadowkick', 'teleport': 'shadowkick',
                        'fatality': 'shadowkick',
@@ -121,7 +121,7 @@ KANO = Spec(key='kano', name='KANO', host='SNA', host_id=13, mk_dir='mk_moves_ka
                   __import__('mkinputs').cap_pins('kano'),     # his heart rip (mkinputs.emit_gfatal)
             # the paler of his two yellows (10) joins 9, the paler blue (2) joins 1
             colour_map={10: 9, 2: 1}, blood_moves={12: 10, 13: 2})
-SONYA = Spec(key='sonya', name='SONYA', host='OWL', host_id=17, mk_dir='mk_moves_sonya', ai='OWL.AI',
+SONYA = Spec(key='sonya', name='SONYA', host='OWL', host_id=17, mk_dir='mk_moves_sonya', ai='OWL.AI', swap=True,
              win=(0xCB50, b'   HOOTER\0', b'    SONYA\0'), sheet_base=0xE9, src_ids=[0x102, 0x104, 0x12C, 0x12E, 0x130, 0x16C],
              aliases={'spear': 'rings', 'teleport_mk': 'squarewave', 'teleport': 'squarewave',
                       'lying': 'knockdown', 'fatality': 'squarewave',
@@ -200,6 +200,42 @@ def _check_mk_tables():
 _check_mk_tables()
 
 
+SWAP_ART = {}                            # fighter key -> scorpion_full.build report["swap"] (scorpion_slot)
+
+
+def swap_place(ec, sw):
+    """His fatality's poses (scorpion_full SWAP): the fight-only set's banks after his .PL's tail (4 zero bytes
+    before them: a read starting there stops EC's chunk walk at once), their bank table entries pointed there;
+    the fatality's set a file of its own, <host>SW.PAK (the same 4 bytes, then the same banks' places), read
+    over them by mkinputs.swap_load_code (in his tail), whose parameters this writes. (The next match's load
+    reads his .PL whole again: checked by swapcheck.) A read is whole
+    sectors: what follows the region, up to the last one's end, must be his own room (MAX_PL)."""
+    from scorpion_full import MAX_PL, A5
+    import mkinputs
+    from disc import ec_file_ids
+    pl = bytearray(ec.read_file(host('PL')))
+    tail = mkinputs.GEN_TAIL['off']
+    at = pl.find(mkinputs.SWAP_TAG, tail)
+    assert tail and at > 0 and pl.find(mkinputs.SWAP_TAG, at + 1) < 0, 'sw_load: its parameters not found once'
+    r0 = ((len(pl) + 7) & ~7) + 4                # (the read's destination a multiple of 8: the CD's DMA
+                                                 #  goes to the address / 8 - 6 bytes early, EC's chunk walk ran wild)
+    pl += bytes(r0 - len(pl))
+    for b, off in zip(sw['banks'], sw['offs']):
+        pl[A5 + 2 + 4 * b:A5 + 6 + 4 * b] = (r0 + off - A5).to_bytes(4, 'big')
+    assert len(sw['fight']) == len(sw['fatality'])
+    pl += sw['fight']
+    data = bytes(4) + sw['fatality']
+    secs = (len(data) + 2047) // 2048
+    assert r0 - 4 + 2048 * secs <= MAX_PL, f'{host("PL")}: the fatality\'s read runs past his room by {r0 - 4 + 2048 * secs - MAX_PL}'
+    lba = ec.add_file(f'{HOST}SW.PAK', data)
+    ids = ec_file_ids(ec.read_file('SUB.BIN'))
+    pl[at + 4:at + 18] = (lba.to_bytes(4, 'big') + secs.to_bytes(4, 'big') + (r0 - 4 - tail).to_bytes(4, 'big')
+                          + ids.index(host('PL')).to_bytes(2, 'big'))
+    ec.replace_file(host('PL'), bytes(pl))
+    print(f'        {HOST}SW.PAK: his fatality\'s poses, {len(data)} bytes, read to +${r0 - 4:X} of {host("PL")} '
+          f'({len(pl)} bytes, {MAX_PL - len(pl)} left)')
+
+
 def use(spec):
     """Point the fighter patches (host(), HOST_ID, the art builder) at spec."""
     global SPEC, HOST, HOST_ID, HOST_IDX, SHEET_SHIFT
@@ -242,6 +278,7 @@ def use(spec):
     scorpion_full.CFG.update(mk_dir=spec.mk_dir, aliases=spec.aliases, exact=spec.exact, strip=spec.strip,
                              extra=getattr(spec, 'extra', ()), colour_map=getattr(spec, 'colour_map', {}),
                              captures=getattr(spec, 'captures', {}),
+                             swap=getattr(spec, 'swap', False),
                              colour_moves=getattr(spec, 'blood_moves', scorpion_full.COLOUR_MOVES) if spec.blood else {})
 
 
@@ -394,6 +431,11 @@ def scorpion_full(ec, sources):
     # always replace: the file may shrink (Blade's effect sheets are dropped)
     # and a patched-in-place file would keep its old tail, loaded for nothing
     ec.replace_file(host('PL'), new)
+    SWAP_ART[SPEC.key] = rep['swap']
+    if rep['swap']:
+        sw = rep['swap']
+        print(f'        his fatality\'s {sw["poses"][1]} poses read over {sw["poses"][0]} fight-only ones at the fatality: '
+              f'{sw["saved"]} bytes of art room')
 
 
 @patch('scorpion-ghost-art', "Scorpion's teleport leaves MK's frozen double: his stance as effect sheet $7C")
@@ -1437,6 +1479,7 @@ def mk_code(ec, sources):
         mend = pl_chain_end(mpl)
         mkinputs.MORPH['off'] = (mend + 4 + 3) & ~3
     mkinputs.JUMP_GRUNT = grunt_id(SPEC)     # his jump's grunt (MALEJUMP; Sonya's GIRLJUMP in her bank)
+    mkinputs.SWAP['on'] = bool(SWAP_ART.get(SPEC.key))
     blk = mkinputs.generic_block(HOST_ID, SHEET_SHIFT, SPEC.mk_dir, getattr(SPEC, 'voice', {}))
     if mkinputs.MORPH['off'] is not None:
         from scorpion_full import MAX_PL
@@ -1475,6 +1518,9 @@ def mk_code(ec, sources):
     if HOST_ID == mkinputs.SHANG_ID:         # his morph vars at the slot's end: loaded as zeros
         co += bytes(mkinputs.MORPH_SIZE - len(co))
     ec.replace_file(host('CO'), co)
+    if mkinputs.SWAP['on']:
+        swap_place(ec, SWAP_ART[SPEC.key])
+        mkinputs.SWAP['on'] = False
     print(f'        MK code block: {len(blk)} bytes at ${mkinputs.EXT_OFF:X}')
 
 

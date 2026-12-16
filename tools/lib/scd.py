@@ -309,6 +309,14 @@ class Core:
         b[0::2], b[1::2] = b[1::2], b[0::2]
         return bytes(b)
 
+    def word_ram(self):
+        """Word RAM as the sub CPU sees it in 2M mode ($80000-$BFFFF), big-endian bytes (after PRG-RAM in the
+        state, byte-swapped as it)."""
+        st = self.snapshot()
+        b = bytearray(st[self.STATE_PRGRAM + 0x80000:self.STATE_PRGRAM + 0xC0000])
+        b[0::2], b[1::2] = b[1::2], b[0::2]
+        return bytes(b)
+
     def poke_prg(self, addr, data):
         """Write bytes into sub-CPU PRG-RAM (through a savestate round trip)."""
         st = bytearray(self.snapshot())

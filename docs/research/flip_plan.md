@@ -185,5 +185,16 @@ hold Kano's and Sub-Zero's death art in both builds: mkdeath), a Contest and the
 - **check** flipcheck: both squares, all four modes' select, versus and fight (Chin Wo with both switched,
   the Senator, Raiden back), both players, a picked square. The Senator's Vendetta on Shadow from both
   sides (at 55 px: at 40 he grabs as player 2), Chin Wo's in mode 3.
+- **sectors** (2026-12-15) The MK fighters' fatality poses (`<HOST>SW.PAK`, read by `sw_load` in his `.PL`'s
+  tail): its sector follows `SWAP_TAG`; a copied `.PL` of another size than this build's is not diffed, so
+  the flip sets it by the tag, and checks each copy at build time ("7 copied .PLs ...").
+- **sectors, a miss** (2026-12-15) A sector the byte diff splits was left as the variant disc's: the
+  Courtyard's BGI sector in SUB's stage records ($A292: `00010C0A` against `00010AEC` aligned as "delete
+  0C, keep 0A, insert EC", so no same-size replace held it). Seen only from the second fight in modes 1
+  and 3 (the module applies SUB's bytes at the fight loader, after the first fight's stage has loaded): the
+  next fight on the Courtyard waited on its card. `translated` now also looks at the changes with less than
+  a long's equal bytes between, joined, when the join is the same size in both (over every copied file in
+  every mode, that changes only this sector); `missed` checks SUB.BIN's at build time, and allchecks has Kano's
+  fatality in mode 3 with the next fight on the Courtyard.
 - **seen** In mode 3 the A writes into `$10000`-`$1FFFF` landed (`$14951`, `$14C4B`): the drop above isn't
   every time.

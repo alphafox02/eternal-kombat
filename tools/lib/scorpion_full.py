@@ -477,12 +477,17 @@ SPEAR_CLIPPED = set()          # spear poses whose head doesn't fit the tile cap
 # here 20 - EC's timing, the projectile's moment, kept): the turn (4-6), the reach back (7), the crouch (8),
 # the knee coming up (9, 10), the glow (11), the flame growing (12, 13); from the release his punch held (16:
 # 16-24 are one image once the bolt is cut). MK's 14 and 15 - the streak leaving - are the projectile's.
+# Johnny Cage's green bolt: spread evenly, four (a shift of his weight, his crouched turn, the bolt swirling over
+# him, his arm out). MK's wind-up (24 frames to the bolt, here 20): his weight back (1, 2), the arm across (3),
+# the lunge (4, held longest), the bolt starting round him (5, 6, 7 - 7 held), over his shoulder (8); from the
+# release his arm out (10: 10-18 are one image once the bolt is cut; 9, the bolt leaving, is the projectile's).
 # Sub-Zero's ice blast: spread evenly, his turn, then straight up with his hands together, the ice at them, his
 # arms out. MK's (24 frames to the ice leaving, here 20): the turn (6), down into a crouch (7, 8), up with his
 # hands together (9), the step into the lunge (10), arms out (11), the ice forming (12, MK's longest); from the
 # release his arms out held (11: 14-21 are its image; 13, the ice leaving, is the projectile's).
 CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 13) + (16,) * 10,
-              ('mk_moves_subzero', 'iceblast'): (6, 7, 8, 9, 9, 10, 11, 12, 12, 12) + (11,) * 10}
+              ('mk_moves_subzero', 'iceblast'): (6, 7, 8, 9, 9, 10, 11, 12, 12, 12) + (11,) * 10,
+              ('mk_moves_johnny', 'greenbolt'): (1, 2, 3, 4, 4, 5, 6, 7, 7, 8) + (10,) * 10}
 # The spear group's frames (scorpion_map, in order) -> MK's pose (extracted/mk_moves/spear: 1-6 the wind-up,
 # 6-18 his arm out - the rope flying (7-14), the hit (15), the hold (16-18) - 19-26 leaning back on the
 # rope, 27-31 upright, pulling) at MK's moment of the move (mkinputs SPEAR_TICKS / SPEAR_FRAMES: the
@@ -774,6 +779,29 @@ MERGES = {
 }
 
 
+# SWAP (a fighter's CFG 'swap'): the poses only a fatality shows are not in his art during the fight. They are
+# packed into banks of their own, numbered as banks of fight-only poses (SWAP_SAFE: moves no winner makes once
+# his fatality has begun), which his .PL holds after its tail; the fatality reads its set over them
+# (patches.swap_place, mkinputs.emit_swap_load), and the match's end has the whole .PL read again.
+FATAL_ACTIONS = {'fatality', 'fatality_fire', 'fatality_skeleton', 'fatality_mk', 'fatality_burn', 'fatality_held',
+                 'fatality_mk_victim'}
+SWAP_SAFE = {'throw_seq', 'leggrab', 'swept', 'knockdown', 'roundhouse', 'sweep', 'jump_fwd', 'jump_back',
+             'jump_up', 'jump_a', 'jump_x', 'jump_c', 'jump_z', 'jumpup_a', 'jumpup_c', 'squarewave', 'rings',
+             'lightning', 'teleport', 'teleport_mk', 'torpedo', 'greenbolt', 'shadowkick'}
+SWAP_MARGIN = 1.0                # the fight-only poses laid under the fatality's: at least as many bytes (estimated)
+
+
+def swap_sets(chosen, want, distinct):
+    """(the poses only the fatality shows, the poses only SWAP_SAFE moves show), each in distinct's order."""
+    users = {}
+    for k, v in chosen.items():
+        if v:
+            users.setdefault(v, set()).add(want[k][0])
+    fatal = [v for v in distinct if users[v] <= FATAL_ACTIONS]
+    spare = [v for v in distinct if users[v] <= SWAP_SAFE]
+    return fatal, spare
+
+
 def build(pl, root):
     # (only Scorpion strips; he keeps $44's chunks: patches.scorpion_ghost_art makes them his teleport's double)
     pl = bytearray(strip_sheets(pl, (0x45,)))   # (Blade's blast: only his own specials - BLA.CO $2BD4-$3B26,
@@ -881,16 +909,68 @@ def build(pl, root):
 
     # (Raiden's art packs better than the estimate: 42000 gives him real banks of
     # 28.6-31.8 KB, fuller banks, which helps leave room for his daze)
+    size_of = lambda g: len(cut[g][1]) * 32 * 0.65 + 64
+    bank_est = 42000 if CFG['mk_dir'] == 'mk_moves_raiden' else 30000
+    fatal, spare = swap_sets(chosen, want, distinct) if CFG.get('swap') else ([], [])
+    swap_x = []                                    # the fight-only poses the fatality's banks lie over
+    if fatal:
+        for g in spare:
+            if sum(map(size_of, swap_x)) >= sum(map(size_of, fatal)) * SWAP_MARGIN:
+                break
+            swap_x.append(g)
+        order = [g for g in order if g not in set(fatal) | set(swap_x)]
     est = 512
     for g in order:
-        size = len(cut[g][1]) * 32 * 0.65 + 64
-        if group and est + size > (42000 if CFG['mk_dir'] == 'mk_moves_raiden' else 30000):
+        size = size_of(g)
+        if group and est + size > bank_est:
             flush(group)
             group, est = [], 512
         group.append(g)
         est += size
     if group:
         flush(group)
+    swap = None
+    if fatal:                                      # SWAP: the same bank numbers in both sets, each pair one place
+        n_common = len(banks)
+        sets = []
+        for poses_ in (swap_x, fatal):
+            grp, cur, e = [], [], 512
+            for g in poses_:
+                if cur and e + size_of(g) > bank_est:
+                    grp.append(cur)
+                    cur, e = [], 512
+                cur.append(g)
+                e += size_of(g)
+            grp.append(cur)
+            sets.append(grp)
+        while len(sets[0]) < len(sets[1]):
+            sets[0].append([])
+        while len(sets[1]) < len(sets[0]):
+            sets[1].append([])
+        datas = []
+        for grp in sets:
+            ds = []
+            for j, group_ in enumerate(grp):
+                frames = [ecpl.words(cut[g][1]) for g in group_]
+                data, offs = ecpl2.encode_bank(frames) if frames else (b'', [])
+                assert len(data) <= 0x8000, f'swap bank of {len(data)} bytes: its offsets are signed 16-bit'
+                if frames:
+                    check_bank(data, offs, frames)
+                for g, o in zip(group_, offs):
+                    placed[g] = (n_common + j, o)
+                ds.append(bytes(data) + bytes(len(data) & 1))
+            datas.append(ds)
+        offs_, at_ = [], 0
+        for dx, df in zip(*datas):
+            offs_.append(at_)
+            at_ += max(len(dx), len(df))
+        region = [b''.join(d + bytes(max(len(dx), len(df)) - len(d)) for d, dx, df in zip(ds, *datas))
+                  for ds in datas]
+        swap = {'banks': list(range(n_common, n_common + len(offs_))), 'offs': offs_,
+                'fight': region[0], 'fatality': region[1],
+                'saved': sum(min(len(dx), len(df)) for dx, df in zip(*datas)),
+                'poses': (len(swap_x), len(fatal))}
+        banks += [b''] * len(offs_)                # (their table entries: patches.swap_place sets them)
 
     # --- write the bank section + banks
     nb = len(banks)
@@ -905,13 +985,16 @@ def build(pl, root):
         body += data
     blob = sec + body
     room = REGION_END - A5
-    grow = max(0, (len(blob) - room + 1) & ~1)
+    grow = (len(blob) - room + 1) & ~1
+    if not swap:                                   # (a SWAP fighter's art is smaller than Blade's region:
+        grow = max(0, grow)                        #  the region shrinks to it - splice moves the rest down)
     pl[A5:A5 + min(len(blob), room)] = blob[:room]
     if not grow:
         pl[A5 + len(blob):REGION_END] = bytes(room - len(blob))
 
     # --- frame records and piece lists
     report = {'poses': len(distinct), 'banks': nb, 'bytes': len(blob), 'room': room, 'tight': []}
+    report['swap'] = swap
     records = {sid: {} for sid in sheets}         # sheet -> {Blade's record offset: our record}
     for sid, (res, sheet) in sheets.items():
         nframes = W(sheet + 4)

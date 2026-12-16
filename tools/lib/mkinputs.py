@@ -3614,6 +3614,40 @@ def flush_late(a):
     a.late = []
 
 
+SWAP = {'on': False}              # patches.mk_code: his art has a fatality set (scorpion_full SWAP)
+SWAP_TAG = b'EKSW'                 # sw_load's parameters follow it (patches.swap_place writes them)
+
+
+def swap_load_code():
+    """sw_load (gk_load's start, in the loser's move task; a0 = his .PL's tail, from pl_tail): his
+    fatality's poses (his SWAP file) read over the fight-only poses at his .PL's end (sw_dest: from his tail)
+    through a borrowed file table entry (flip.BORROW's, put back). (His .PL's own cache entry stays: the
+    fatality draws him through it.) Position-free: it runs in his .PL's tail."""
+    import flip
+    r = Asm(0)
+    r.w(0x48E7, 0xFFFE)                  # movem.l d0-d7/a0-a6,-(sp)
+    r.w(0x2208)                          # move.l a0,d1        his tail (pl_tail: his .PL's, either player)
+    r.pcrel(0xD2BA, 'sw_dest')           # add.l sw_dest(pc),d1
+    r.w(0x45EE, (flip.CACHE + 4 * flip.BORROW) & 0xFFFF)   # lea cache(a6),a2   the borrowed id's
+    r.w(0x2F12, 0x4292)                  # move.l (a2),-(a7); clr.l (a2)
+    r.w(0x47F9); r.l(flip.FILE_TABLE + 8 * flip.BORROW)   # lea entry,a3
+    r.w(0x2F13, 0x2F2B, 0x0004)          # move.l (a3),-(a7); move.l 4(a3),-(a7)
+    r.pcrel(0x26BA, 'sw_lba')            # move.l sw_lba(pc),(a3)
+    r.pcrel(0x277A, 'sw_secs'); r.w(0x0004)   # move.l sw_secs(pc),4(a3)
+    r.w(0x2D41, flip.DEST & 0xFFFF)      # move.l d1,dest(a6)
+    r.w(0x303C, flip.BORROW)             # move.w #BORROW,d0
+    r.jsr(flip.LOAD)
+    r.w(0x42AE, flip.DEST & 0xFFFF)      # clr.l dest(a6)
+    r.w(0x275F, 0x0004, 0x269F, 0x249F)  # entry and cache back
+    r.w(0x4CDF, 0x7FFF)                  # movem.l (sp)+,d0-d7/a0-a6
+    r.w(0x4E75)
+    r.out += SWAP_TAG
+    for k in ('sw_lba', 'sw_secs', 'sw_dest'):
+        r.label(k); r.l(0)
+    r.label('sw_id'); r.w(0)
+    return r.build()
+
+
 def room_put(a, label, data, subs=None):  # (up to DAZE_PAD: the room's end is daze_pad's)
     """Data (or position-free code) for block a in the second victory room (GEN_ROOM, written by
     patches mk_code), else after the knockdown drive in the first (GEN_KD): label points at it (the
@@ -6172,6 +6206,14 @@ def emit_gfatal(a):
     # art), as the Chicago Theater's Sudden Death does at $7C000
     a.label('gk_load')
     a.w(0x226D, 0x008C)                  # movea.l $8C(a5),a1  him
+    if SWAP['on']:                       # his fatality's poses read over his fight-only ones (scorpion_full SWAP):
+        r = swap_load_code()             #  sw_load in his .PL's tail (his block is full), position-free
+        tail = bytearray(GEN_TAIL['data'])
+        tail += bytes(len(tail) % 2)
+        at = len(tail)
+        GEN_TAIL['data'] = bytes(tail + r)
+        a.bccw(0x61, 'pl_tail')          # bsr pl_tail         a0 = his tail
+        a.w(0x4EA8, at)                  # jsr sw_load(a0)
     if F.get('burn'):                    # (her frames come from his art: no death art loaded)
         a.bccw(0x60, 'gl_mus')
     a.bccw(0x61, 'gk_tail')
