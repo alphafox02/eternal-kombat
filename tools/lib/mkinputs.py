@@ -3034,24 +3034,32 @@ def emit_leggrab_drive(a, leg):
     a.w(0x30BC, 0xFFFF)                  # move.w #-1,(a0)
 
 
-# Raiden's MK teleport (down, up; measured on mk_raiden_2p): he crouches,
-# turns into a white silhouette that sinks while another rises ~40 px
-# behind his opponent, and he's back in colour there, facing him, ~33
-# frames in. One sprite can't be in both places: crouch, the silhouette
-# where he stood, then (RTELE_AT) he is moved behind his opponent and
-# turned, the silhouette there, then his colours. (capture pose, ticks of 2 frames)
-RTELE_STEPS = [(3, 2), (4, 2), (5, 2), (6, 3), (6, 3), (14, 3), (15, 3)]
-RTELE_AT = 4                  # the step at which he is over there
+# Raiden's MK teleport (down, up; measured on mk_raiden_2p): he crouches, turns into a white
+# silhouette and it dissolves where he stood (the head, the body, the legs, to the feet and a pool on
+# the floor) while another rises ~40 px behind his opponent (the feet, the legs, the body), and he's
+# back in colour there, facing him, ~30 frames in. One sprite can't be in both places: the first
+# where he stood, then (RTELE_AT) he is moved behind his opponent and turned, the second there, then
+# his stance (MK's pose 15 is it). The poses: mkrtele.py's teleport_split, each part where MK drew
+# it, the rising ones facing his opponent (MK's 14 and 15 stood facing away ~12 frames). (pose there
+# - None his stance, 40:00 -, ticks of 2 frames)
+RTELE_STEPS = [(0, 2), (1, 1), (2, 1),                 # the crouch (MK's 3, 4), his silhouette (5)
+               (3, 1), (4, 1), (5, 1), (6, 1), (6, 1),  # it dissolves: the head going, none, the feet, a pool
+               (7, 1), (8, 1), (4, 1), (9, 2),         # over there: the feet, the legs, the body, him
+                                                       #  (the body: the legs' step before, turned - MK's
+                                                       #  is that frame mirrored; a frame's room)
+               (None, 6)]                              # back in colour (MK: 21 frames, then his stance)
+RTELE_AT = 8                  # the step at which he is over there (emit_rtele moves him as it begins)
 RTELE_BEHIND = 41             # px past his opponent (MK: Raiden's centre 41 px past Sub-Zero's)
+RTELE_ACTION = 'teleport_split'
 
 
 def rtele_plan(mk_dir):
-    """(script bytes in Blade's numbering, art pins) for Raiden's teleport
-    on move $31 (header as Blade's $31: table slot $C4, steps - 1)."""
+    """(script bytes in Blade's numbering, art pins of RTELE_ACTION) for Raiden's
+    teleport on move $31 (header as Blade's $31: table slot $C4, steps - 1)."""
     from inputs import ROOT
     taken = set(hit_plan(mk_dir)[0]) | set(throw_plan(mk_dir)[0])
     free = _free_slots(mk_dir, taken)
-    slot = {}
+    slot = {None: 0x4000}
     for k, _ in RTELE_STEPS:
         if k not in slot:
             slot[k] = free.pop(0)
@@ -3062,7 +3070,7 @@ def rtele_plan(mk_dir):
     steps = b''.join(struct.pack('>HHHHHH', slot[k], n, 0, 0, 0, 0) for k, n in RTELE_STEPS)
     term = bytes(co[head + 20 + 12 * 5:head + 20 + 12 * 6])        # Blade's: $00D0 ...
     assert int.from_bytes(term[:2], 'big') < 0x100
-    pins = [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for k, f in slot.items()]
+    pins = [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for k, f in slot.items() if k is not None]
     return bytes(hdr) + steps + term, pins
 
 
@@ -4038,9 +4046,14 @@ POS_Y = (0x38, 0x3C, 0x52, 0x58, 0xB6, 0xBC)   # a fighter's y, every copy (ecst
 
 
 def emit_rtele(a):
-    """Raiden's teleport (a1 = him): when his move $31 script reaches step
+    """Raiden's teleport (a1 = him): as his move $31 script steps on to step
     RTELE_AT, he is put RTELE_BEHIND px past his opponent and turned round.
-    Uses d0/d1/a0/a2."""
+    This runs once a tick, before his script steps on: it sees a step the tick
+    after the step began, so it goes by the step before (a tick long): moved
+    as its next frame is set (a frame of the pool there before the feet rise,
+    its picture two frames on: by step RTELE_AT itself, the feet rose a frame
+    where he stood). Uses d0/d1/a0/a2."""
+    assert RTELE_STEPS[RTELE_AT - 1][1] == 1
     a.pcrel(0x45FA, 'rt_flag')           # lea flag(pc),a2
     a.w(0x3029, 0x00BE)                  # move.w $BE(a1),d0
     a.w(0x0240, 0x7FFF)                  # andi.w #$7FFF,d0
@@ -4056,7 +4069,7 @@ def emit_rtele(a):
         a.w(0xD0FC, SCRIPT_TAIL[RTELE_MOVE])   # adda.w #script,a0
     else:
         a.pcrel(0x41FA, f'gs_{RTELE_MOVE}')    # lea script(pc),a0
-    a.w(0x41E8, 20 + 12 * RTELE_AT)      # lea step(a0),a0
+    a.w(0x41E8, 20 + 12 * (RTELE_AT - 1))   # lea step(a0),a0
     a.w(0xB1E9, 0x00AE)                  # cmpa.l $AE(a1),a0
     a.bccw(0x66, 'rt_x')
     a.w(0x34BC, 0x0001)                  # move.w #1,(a2)

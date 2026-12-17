@@ -3,7 +3,9 @@
 """Exercise Raiden's teleport and Scorpion's teleport punch on either side.
 
 Creates a duel from this disc's freshly booted menu.state, or uses --state.
-Raiden must not spawn Blade's old effect; Scorpion must show the full incoming
+Raiden must not spawn Blade's old effect, must show each pose of his teleport in
+order (mkinputs.RTELE_STEPS: the silhouette dissolving where he stood, the other
+rising) and end RTELE_BEHIND px past his opponent, facing him; Scorpion must show the full incoming
 art and hit an opponent near the arrival edge, and leave MK's frozen double
 (his stance, effect sheet $7C: patches.scorpion_ghost_art) where he took off,
 in his palette and facing, until he lands - also in a mirror match (--mirror:
@@ -92,6 +94,15 @@ def main():
             sequence = [(set(), 10), ({'down'}, 3), (set(), 2), ({'up'}, 3), (set(), 180)]
         before = W(c.prg_ram(), victim + 0x76)
         started, effects, arrival = False, 0, None
+        if a.fighter == 'raiden':
+            import mkinputs, patches
+            patches.use(patches.RAIDEN)
+            script = mkinputs.rtele_plan('mk_moves_raiden')[0]
+            shift = (patches.RAIDEN.sheet_base - 0x40) << 8     # Blade's sheets $40.. -> his
+            plan = [int.from_bytes(script[20 + 12 * i:22 + 12 * i], 'big') + shift
+                    for i in range(len(mkinputs.RTELE_STEPS))]
+            plan = [f for i, f in enumerate(plan) if not i or f != plan[i - 1]]   # (as seen: a frame held)
+            seen, side0 = [], None
         takeoff, doubles, double_bad, double_after = None, 0, [], 0
         for held, n in sequence:
             c.buttons[port] = held
@@ -100,6 +111,11 @@ def main():
                 r = c.prg_ram()
                 started |= W(r, actor + 0xBE) & 0x7FFF == (0x31 if a.fighter == 'raiden' else 0x35)
                 if a.fighter == 'raiden':
+                    if W(r, actor + 0xBE) & 0x7FFF == 0x31:
+                        if side0 is None:
+                            side0 = S(r, actor + 0x4E) > S(r, victim + 0x4E)
+                        if not seen or seen[-1] != W(r, actor + 0x1A):
+                            seen.append(W(r, actor + 0x1A))
                     for obj in range(0x2CABC, 0x2E080, 0xA6):
                         owner = int.from_bytes(r[obj + 0x90:obj + 0x94], 'big')
                         if owner == actor and 0x7600 <= W(r, obj + 0x1A) <= 0x7605:
@@ -123,10 +139,20 @@ def main():
                         if (rel < 160 if a.as_p2 else rel > 160):
                             arrival = rel
         after = W(c.prg_ram(), victim + 0x76)
+        landed = ''
+        if a.fighter == 'raiden':
+            r = c.prg_ram()
+            gap = S(r, actor + 0x4E) - S(r, victim + 0x4E)
+            facing_left = bool(r[actor + 0x20] & 8)        # (btst #3,$20: the byte)
+            placed = (side0 is not None and (gap > 0) != side0 and facing_left == (gap > 0)
+                      and abs(abs(gap) - mkinputs.RTELE_BEHIND) <= 12)   # (the two pushed apart a little)
+            landed = (f', poses {"in order" if seen == plan else f"{[hex(f) for f in seen]} not {[hex(f) for f in plan]}"}'
+                      f', landed {gap:+d} px from him facing {"left" if facing_left else "right"}')
+            effects += 0 if seen == plan and placed else 1000
         ok = started and (effects == 0 if a.fighter == 'raiden' else
                           after < before and arrival is not None and 80 <= arrival <= 240
                           and doubles >= 20 and not double_bad and not double_after)
-        print(f'{a.fighter} teleport{" (mirror)" if a.mirror else ""}: started {started}, stray effects {effects}, '
+        print(f'{a.fighter} teleport{" (mirror)" if a.mirror else ""}: started {started}, stray effects {effects % 1000}{landed}, '
               f'arrival {arrival}, victim health {before} -> {after}'
               + (f', double shown {doubles} frames, wrong {double_bad[:2]}, left after {double_after}'
                  if a.fighter == 'scorpion' else '') + f' -> {"ok" if ok else "FAILED"}')

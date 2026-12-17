@@ -68,8 +68,9 @@ def palette(src, cache={}):
 
 
 # what the tools that make captures from others read (mkrecipes.DERIVED:
-# mkburn.py, mkfatality.py skeleton), beside what the build reads
+# mkburn.py, mkfatality.py skeleton, mkrtele.py), beside what the build reads
 DERIVED_READS = {'mk_moves_sonya/fatality_mk_victim': ['cram.json', 'anchors.json'],
+                 'mk_moves_raiden/teleport': ['anchors.json', 'cram.json', 'order.txt'],
                  'mk_moves/fatality_victim': ['anchors.json']}
 
 

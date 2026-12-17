@@ -36,6 +36,7 @@ What you run: find your discs, make `extracted/` from them, build the disc, play
 | tool | what it does |
 |---|---|
 | `mkburn.py` | The burning victim of Sonya's MK fatality (the kiss of death), for her art. |
+| `mkrtele.py` | Raiden's MK teleport cut for one sprite: the silhouette dissolving where he stood, the one rising behind his opponent. |
 | `mkcapmeta.py` | The number files beside each MK capture (anchors, pose orders, timelines, palette references), kept in data/mk_meta/. |
 | `mkdazed.py` | Every MK fighter's own FINISH HIM daze (MK's 7-pose sway), drawn from his art on the MK disc and placed as MK places each frame. |
 | `mkfatality.py` | Scorpion's MK fatality (unmask, fire breath, the burning victim), frame by frame. |

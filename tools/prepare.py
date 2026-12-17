@@ -44,6 +44,7 @@ def steps():
             ("their anchors, timings and palettes", ['mkcapmeta.py'], E('mk_moves_subzero', 'walk_fwd', 'anchors.json')),
             ("every fighter's MK daze", ['mkdazed.py'], E('mk_moves_sonya', 'dizzy', 'indexed.npy')),
             ('sonya: the burn', ['mkburn.py'], E('mk_moves_sonya', 'fatality_burn', 'indexed.npy')),
+            ("raiden: the teleport's silhouettes apart", ['mkrtele.py'], E('mk_moves_raiden', 'teleport_split', 'indexed.npy')),
             ('scorpion: the skeleton', ['mkfatality.py', 'skeleton'], E('mk_moves', 'fatality_skeleton', 'indexed.npy')),
             # Shang Tsung (the Contest's first boss): his moves from MK's EMP.OBJ frames
             ('shang tsung: his moves', ['mkshangmoves.py'], E('mk_moves_shang', 'walk_fwd', 'glide.json')),
@@ -77,7 +78,7 @@ INPUTS = {'mkportraits_disc.py': ('tools/lib/mkpitbottom.py',),
           'mkframes.py': ('tools/lib/mksch.py', 'tools/lib/mkspine_disc.py') + FROM_DATA,
           'mkfromrecipes.py': ('tools/lib/mkrecipes.py', 'tools/lib/mkframes.py', 'tools/lib/mksch.py',
                                'tools/lib/mkspine_disc.py', 'tools/lib/mkcapmeta.py', 'tools/lib/mkpalettes.py') + FROM_DATA,
-          'mkcapmeta.py': ('tools/lib/mkpalettes.py',) + FROM_DATA, 'mkburn.py': FROM_DATA, 'mkfatality.py': FROM_DATA,
+          'mkcapmeta.py': ('tools/lib/mkpalettes.py',) + FROM_DATA, 'mkburn.py': FROM_DATA, 'mkrtele.py': FROM_DATA, 'mkfatality.py': FROM_DATA,
           'mkdazed.py': ('tools/lib/mksch.py', 'tools/lib/mkframes.py') + FROM_DATA,
           'mkshangmoves.py': ('tools/lib/mkshang.py', 'tools/lib/mkmoves.py'),
           'mksound_render.py': ('tools/lib/mksfx.py', os.path.join('data', 'mk_sound'))}

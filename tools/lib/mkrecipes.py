@@ -411,11 +411,11 @@ CAPTURE_EFFECTS[('mk_moves_subzero', 'fatality_victim')] = HEAD
 CAPTURE_SOURCES[('mk_moves', 'fatality_victim')] = VICTIM + ['scfatal+85:1:1']     # (Sub-Zero, burnt: BONES)
 # captures made from others by a tool (prepare.py runs it after the rebuild):
 # no recipes; the captures they're made from get every pose a recipe (FULL)
-DERIVED = {('mk_moves_sonya', 'fatality_burn'): 'mkburn.py',
+DERIVED = {('mk_moves_sonya', 'fatality_burn'): 'mkburn.py', ('mk_moves_raiden', 'teleport_split'): 'mkrtele.py',
            ('mk_moves', 'fatality_skeleton'): 'mkfatality.py skeleton'}
 # (the poses those tools use: all, or from a pose on - Scorpion's skeleton
 # takes his loser's from mkfatality.FIRST_BURNT; before it: FINISH HIM's letters)
-FULL = {('mk_moves_sonya', 'fatality_mk_victim'): 0, ('mk_moves', 'fatality_victim'): 10,
+FULL = {('mk_moves_sonya', 'fatality_mk_victim'): 0, ('mk_moves', 'fatality_victim'): 10, ('mk_moves_raiden', 'teleport'): 0,
         ('mk_moves_subzero', 'fatality_victim'): 0}
 
 

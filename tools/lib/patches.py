@@ -42,7 +42,7 @@ RAIDEN = Spec(key='raiden', name='RAIDEN', host='CHW', host_id=19, mk_dir='mk_mo
               # his torpedo is Blade's dash (frames 41:16, 41:17, 41:61, 41:62 with the hit,
               # 41:61, 41:16): MK's crouch, spring, dive and the head-first flight
               extra=[('torpedo', ['41:16=7', '41:17=8', '41:61=9', '41:62=10']),
-                     ('teleport', __import__('mkinputs').rtele_plan('mk_moves_raiden')[1])]   # his MK teleport (move $31)
+                     (__import__('mkinputs').RTELE_ACTION, __import__('mkinputs').rtele_plan('mk_moves_raiden')[1])]   # his MK teleport (move $31)
                     + __import__('mkinputs').cap_pins('raiden'),     # his electrocution (mkinputs.emit_gfatal)
               exact=False, strip=False, blood=True, alt='dim',
               # blood: EC's hit spark is the attacker's colours 12/13 made red. His
@@ -209,7 +209,7 @@ def swap_place(ec, sw):
     over them by mkinputs.swap_load_code (in his tail), whose parameters this writes. (The next match's load
     reads his .PL whole again: checked by swapcheck.) A read is whole
     sectors: what follows the region, up to the last one's end, must be his own room (MAX_PL)."""
-    from scorpion_full import MAX_PL, A5
+    from scorpion_full import MAX_PL, A5, P2_DMA_ROOM
     import mkinputs
     from disc import ec_file_ids
     pl = bytearray(ec.read_file(host('PL')))
@@ -226,13 +226,19 @@ def swap_place(ec, sw):
     data = bytes(4) + sw['fatality']
     secs = (len(data) + 2047) // 2048
     assert r0 - 4 + 2048 * secs <= MAX_PL, f'{host("PL")}: the fatality\'s read runs past his room by {r0 - 4 + 2048 * secs - MAX_PL}'
+    # player 2's read is the CD's DMA into PRG-RAM from $51800: it doesn't run on into Word RAM as EC's loader
+    # does (scorpion_full.MAX_PL) but wraps to PRG-RAM's start, over the sub CPU's own code - a hang as his
+    # fatality starts (Raiden's, 472 bytes past it, once)
+    assert r0 - 4 + 2048 * secs <= P2_DMA_ROOM, \
+        f'{host("PL")}: as player 2 the fatality\'s read runs past PRG-RAM\'s end by {r0 - 4 + 2048 * secs - P2_DMA_ROOM}'
     lba = ec.add_file(f'{HOST}SW.PAK', data)
     ids = ec_file_ids(ec.read_file('SUB.BIN'))
     pl[at + 4:at + 18] = (lba.to_bytes(4, 'big') + secs.to_bytes(4, 'big') + (r0 - 4 - tail).to_bytes(4, 'big')
                           + ids.index(host('PL')).to_bytes(2, 'big'))
     ec.replace_file(host('PL'), bytes(pl))
     print(f'        {HOST}SW.PAK: his fatality\'s poses, {len(data)} bytes, read to +${r0 - 4:X} of {host("PL")} '
-          f'({len(pl)} bytes, {MAX_PL - len(pl)} left)')
+          f'({len(pl)} bytes, {MAX_PL - len(pl)} left; the read ends {P2_DMA_ROOM - (r0 - 4 + 2048 * secs)} '
+          f'before PRG-RAM\'s end as player 2)')
 
 
 def use(spec):

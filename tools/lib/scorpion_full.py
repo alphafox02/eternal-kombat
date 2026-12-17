@@ -641,6 +641,7 @@ def spear_reach(pl, q, frame):
 # was ECX.PL's 92 sectors (188416), within PRG-RAM; at 196608 the art of a fatality's extra poses
 # (mkinputs.CAP_MORE) fits. Growing past Blade's 166756 bytes moves every chunk after the art.
 MAX_PL = 196608                  # player 2's $51800-$817FF (96 CD sectors), as player 1's area
+P2_DMA_ROOM = 0x80000 - 0x51800  # ... but a CD read by DMA there stops at PRG-RAM's end (patches.swap_place)
 
 
 def splice(pl, blob, grow):
@@ -798,7 +799,7 @@ FATAL_ACTIONS = {'fatality', 'fatality_fire', 'fatality_skeleton', 'fatality_mk'
                  'fatality_mk_victim'}
 SWAP_SAFE = {'throw_seq', 'leggrab', 'swept', 'knockdown', 'roundhouse', 'sweep', 'jump_fwd', 'jump_back',
              'jump_up', 'jump_a', 'jump_x', 'jump_c', 'jump_z', 'jumpup_a', 'jumpup_c', 'squarewave', 'rings',
-             'lightning', 'teleport', 'teleport_mk', 'torpedo', 'greenbolt', 'shadowkick'}
+             'lightning', 'teleport', 'teleport_mk', 'teleport_split', 'torpedo', 'greenbolt', 'shadowkick'}
 SWAP_MARGIN = 1.0                # the fight-only poses laid under the fatality's: at least as many bytes (estimated)
 
 
