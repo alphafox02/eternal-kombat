@@ -63,7 +63,7 @@ def T(name):
             return p
     raise FileNotFoundError(name)
 FIGHTERS = {'scorpion': 20, 'raiden': 7, 'subzero': 15, 'sonya': 16, 'liukang': 17, 'kano': 18, 'johnny': 19}
-SWAP = ('sonya', 'raiden', 'johnny')    # their fatality's poses read from the disc (patches: swap=True)
+SWAP = ('sonya', 'raiden', 'johnny', 'liukang')    # their fatality's poses read from the disc (patches: swap=True)
 FLIPPED = ('raiden', 'scorpion')        # the flip's squares (tools/lib/flip.py SQUARES)
 
 

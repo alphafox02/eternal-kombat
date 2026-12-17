@@ -5438,7 +5438,9 @@ CAP_FATALS = {
     'liukang': dict(dir='mk_moves_liukang', poses=[0, 7, 10, 17, 22, 28, 48, 60], frm=75, to=300, step=4,
                     map=((2, 0), (8, 7), (12, 10), (20, 17), (26, 22), (38, 28), (54, 48), (999, 60)),
                     hit=146, hit_in_music=1.30, gap=21, taps=(DOWN, BACK, UP, FWD, DOWN), head=False, fly=True,
-                    react=True),   # (13 at 1.13 s; react: she reels from the cartwheel's kicks, as MK's)
+                    react=True,    # (13 at 1.13 s; react: she reels from the cartwheel's kicks, as MK's)
+                    hold=0x4000,   # (his stance first: pause_rows)
+                    load_wait=3),  # (his last tap lands him from a jump as the fatality starts: gk_load waits)
     # Sonya: F, F, B, B + Block (anywhere) - she blows a kiss, it drifts over, the loser
     # bursts into flames, burns black and a charred skeleton collapses (mkburn.py: the
     # burning frames in her art, shown on the loser in her palette, as Scorpion's)
@@ -5452,8 +5454,9 @@ CAP_FATALS = {
                        (57, 56), (999, 65)),
                   hit=247, hit_in_music=2.62, gap=25, taps=(FWD, FWD, BACK, BACK), head=False, burn=True,
                   kiss=(21, 17, 52),
-                  hold=0x4000),   # her stance until the wind-up, as MK's (its pose 0 is her idle pose 0, 40:00;
-                                  #  before: her kiss pose, 10, held ~2 s, then the wind-up and the kiss again)   # (13 at 1.50 s; kiss: off MK's screen after 21, back in 52: kiss_path)
+                  hold=0x4000, pose0_is_hold=True),   # her stance until the wind-up, as MK's (its pose 0 is her
+                                  #  idle pose 0, 40:00; before: her kiss pose, 10, held ~2 s, then the wind-up and
+                                  #  the kiss again)   # (13 at 1.50 s; kiss: off MK's screen after 21, back in 52: kiss_path)
     # Kano: B, B + LP (MK CD) - his hand into the chest, the heart held up beating; the loser
     # staggers, then falls back (as Liu Kang's: her own frame, the air pose, on her back)
     # (the heart held up beats on as MK's - poses 8-12, 8 frames each, from 273 to past the capture's
@@ -5570,7 +5573,7 @@ def cap_slot(key):
     kept, slots, near = cap_kept(key), cap_slots(key), cap_near(F)
 
     def slot(k):
-        if k == 0 and 'hold' in F:                  # (MK's stance before the fatality: CAP_FATALS 'hold')
+        if k == 0 and F.get('pose0_is_hold'):       # (MK's stance before the fatality: CAP_FATALS 'hold')
             return F['hold']
         if k in kept:
             return slots[kept.index(k)]
@@ -5703,6 +5706,17 @@ def burn_pins():
     return [('fatality_burn', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for k, f in enumerate(slots)])]
 
 
+def pause_rows(F, pause, slot):
+    """The table's first rows: the wait for the music (his frame as gk_hold left it). With CAP_FATALS 'hold'
+    (a fight frame: his stance) MK's pose 0 is shown only from halfway through the wait: a fatality whose
+    poses are read from the disc (scorpion_full SWAP) may begin before its read is done (Liu Kang's: the last
+    tap does it, the read ends ~64 frames in), and a frame isn't unpacked again while it is shown."""
+    pause = max(pause, 1)
+    if 'hold' not in F or slot(0) == F['hold']:
+        return [(pause, 0, 0, 0)]
+    return [(pause - pause // 2, 0, 0, 0), (pause // 2, slot(0), 0, 0)]
+
+
 def _burn_table(key):
     """Rows whose 4th word is the loser's frame from HER art (0: keep hers)."""
     import mkburn
@@ -5713,7 +5727,7 @@ def _burn_table(key):
     caps = mkburn.FIRE + mkburn.BONES
     slots = burn_slots()
     kiss = kiss_path(key) if F.get('kiss') else {}
-    rows = [(max(pause, 1), 0, 0, 0)]
+    rows = pause_rows(F, pause, slot)
     for t in range(F['frm'], F['to'], F['step']):
         h = slot(max(his[t], 0))
         v = hers[t]
@@ -5742,7 +5756,7 @@ def cap_table(key):
     tops, heads = cap_track(key)
     near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2) if F['hit_in_music'] else 0
-    rows, down, hoff = [(max(pause, 1), 0, 0, 0)], 0, []
+    rows, down, hoff = pause_rows(F, pause, slot), 0, []
     for t in range(F['frm'], F['to'], F['step']):
         h = slot(max(his[t], 0))
         top = tops[t]
@@ -5782,7 +5796,7 @@ def _fly_table(key):
     fly = cap_fly(key)
     near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2) if F['hit_in_music'] else 0
-    rows, hoff = [(max(pause, 1), 0, 0, 0)], []
+    rows, hoff = pause_rows(F, pause, slot), []
     for t in range(F['frm'], F['to'], F['step']):
         h = slot(max(his[t], 0))
         code, pos = fly[t]
@@ -5822,7 +5836,8 @@ FATALS = {
     LIUKANG_ID: dict(taps=CAP_FATALS['liukang']['taps'], gap=CAP_FATALS['liukang']['gap'],
                      table=lambda: cap_table('liukang'), hoff=lambda: cap_hoff('liukang'), music='f_time_lk',
                      head_base=lambda: _head_base('liukang'), heads=False, move=True, bleed=False,
-                     button=None),        # (MK CD: the last tap does it, no button)
+                     button=None,         # (MK CD: the last tap does it, no button)
+                     hold=CAP_FATALS['liukang']['hold'], load_wait=CAP_FATALS['liukang']['load_wait']),
     SONYA_ID: dict(taps=CAP_FATALS['sonya']['taps'], gap=CAP_FATALS['sonya']['gap'],
                    table=lambda: cap_table('sonya'), hoff=lambda: cap_hoff('sonya'), music='f_time_sn',
                    head_base=lambda: _head_base('sonya'), heads=False, burn=True, bleed=False, button_bit=8,   # (MK's Block: EC Z)
@@ -6276,6 +6291,9 @@ def emit_gfatal(a):
     # (her art isn't drawn again: she holds her frame, then shows the death
     # art), as the Chicago Theater's Sudden Death does at $7C000
     a.label('gk_load')
+    if F.get('load_wait'):               # (a frame is unpacked in two slices, the second a video frame later; a
+        a.w(0x7000 | F['load_wait'])     #  CD read begun between them leaves the second undone - the hold's top
+        a.jsrw(0x68D6)                   #  half over his jump's legs until the frame next changes: sleep first)
     a.w(0x226D, 0x008C)                  # movea.l $8C(a5),a1  him
     if SWAP['on']:                       # his fatality's poses read over his fight-only ones (scorpion_full SWAP):
         r = swap_load_code()             #  sw_load in his .PL's tail (his block is full), position-free

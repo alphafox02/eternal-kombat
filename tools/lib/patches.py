@@ -93,7 +93,7 @@ SUBZERO = Spec(key='subzero', name='SUB-ZERO', host='DOG', host_id=20, mk_dir='m
 # owl's (OWL, 17) slots - EC's last gag animals. Sheets $E1-$EC and their own effect
 # sheets (mkinputs.FX_SHEET), tile sources from the free even ids. Blood: EC's
 # hit-spark colours 12 and 13 freed by merging near-identical colours of theirs.
-LIUKANG = Spec(key='liukang', name='LIU KANG', host='CHI', host_id=12, mk_dir='mk_moves_liukang', ai='CHI.AI',
+LIUKANG = Spec(key='liukang', name='LIU KANG', host='CHI', host_id=12, mk_dir='mk_moves_liukang', ai='CHI.AI', swap=True,
                win=(0xCB16, b'   CRISPY\0', b' LIU KANG\0'), sheet_base=0xE1, src_ids=[0x1C, 0x1E, 0x20, 0x22, 0x24, 0x26],
                aliases={'spear': 'fireball', 'teleport_mk': 'flyingkick', 'teleport': 'flyingkick',
                         'lying': 'knockdown', 'fatality': 'flyingkick',
