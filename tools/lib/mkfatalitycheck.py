@@ -238,8 +238,8 @@ def main():
 
 
 def swap_back(c, who, p1, p2_presses, mode=0):
-    """None for a fighter without a SWAP set, else whether the fight-only banks at his .PL's end (the last
-    bytes of his .PL: as many as his <host>SW.PAK's, less its 4) hold his fight set again (P1's .PL in Word
+    """None for a fighter without a SWAP set, else whether the fight-only banks after his .PL's chunk chain
+    (patches.swap_layout: as many bytes as his <host>SW.PAK's, less its 4) hold his fight set again (P1's .PL in Word
     RAM at $81800, P2's at $51800 - a mirror match: one, P1's). With the flip on (mode), his .PL is the
     flip's copy: the one the build without its fighters made (build/flip_work; its end is the same)."""
     import disc, patches, flip
@@ -250,12 +250,13 @@ def swap_back(c, who, p1, p2_presses, mode=0):
     if mode:
         d = disc.Disc(os.path.join(ROOT, 'build', 'flip_work', '+'.join(flip.keys(mode)), 'Eternal Kombat.cue'))
     pl, n = d.read_file(f'{host}.PL'), d.files()[f'{host}SW.PAK'][1] - 4
+    r0 = ((patches.pl_chain_end(pl) + 4 + 7) & ~7) + 4    # (patches.swap_layout: his fight set's place)
     mirror = p2_presses == GRID[who]
     if p1 or mirror:
         mem = c.word_ram()[0x1800:0x1800 + len(pl)]
     else:
         mem = c.prg_ram()[0x51800:0x51800 + len(pl)]
-    return mem[len(pl) - n:] == pl[len(pl) - n:]
+    return mem[r0:r0 + n] == pl[r0:r0 + n]
 
 
 if __name__ == '__main__':

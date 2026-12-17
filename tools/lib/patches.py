@@ -204,30 +204,41 @@ _check_mk_tables()
 SWAP_ART = {}                            # fighter key -> scorpion_full.build report["swap"] (scorpion_slot)
 
 
+def swap_layout(end, sw):
+    """(r0, tail) for a SWAP fighter's .PL whose chunk chain ends at end (its zero length there): his
+    fatality's read lands at r0 - 4 (4 zero bytes, then the set: EC's chunk walk stops at once), a multiple
+    of 8 (the CD's DMA goes to the address / 8 - 6 bytes early, EC's chunk walk ran wild), and is whole
+    sectors; his tail (scripts, code) starts where the last one ends. (Before 2026-12 the set came after the
+    tail: the read ended past it - as player 2 Raiden had 672 bytes before PRG-RAM's end, Johnny 1824.)"""
+    r0 = ((end + 4 + 7) & ~7) + 4
+    secs = (4 + len(sw['fatality']) + 2047) // 2048
+    return r0, r0 - 4 + 2048 * secs
+
+
 def swap_place(ec, sw, tail=None):
-    """His fatality's poses (scorpion_full SWAP): the fight-only set's banks after his .PL's tail (4 zero bytes
-    before them: a read starting there stops EC's chunk walk at once), their bank table entries pointed there;
-    the fatality's set a file of its own, <host>SW.PAK (the same 4 bytes, then the same banks' places), read
-    over them by mkinputs.swap_load_code (in his tail), whose parameters this writes. (The next match's load
-    reads his .PL whole again: checked by swapcheck.) A read is whole
-    sectors: what follows the region, up to the last one's end, must be his own room (MAX_PL)."""
+    """His fatality's poses (scorpion_full SWAP): the fight-only set's banks after his .PL's chunk chain,
+    before his tail (swap_layout), their bank table entries pointed there; the fatality's set a file of
+    its own, <host>SW.PAK (4 zero bytes, then the same banks' places), read over them by
+    mkinputs.swap_load_code (in his tail), whose parameters this writes. (The next match's load reads
+    his .PL whole again: mkfatalitycheck --after checks it.) The read is whole sectors: they end where
+    his tail starts (the bytes between, after the set, are padding)."""
     from scorpion_full import MAX_PL, A5, P2_DMA_ROOM
     import mkinputs
     from disc import ec_file_ids
     pl = bytearray(ec.read_file(host('PL')))
     tail = mkinputs.GEN_TAIL['off'] if tail is None else tail     # (Scorpion's: SCO_TAIL)
+    r0, t = swap_layout(pl_chain_end(pl), sw)
+    assert t == tail, f'{host("PL")}: his tail at +${tail:X}, not after his fatality\'s read (+${t:X})'
     at = pl.find(mkinputs.SWAP_TAG, tail)
     assert tail and at > 0 and pl.find(mkinputs.SWAP_TAG, at + 1) < 0, 'sw_load: its parameters not found once'
-    r0 = ((len(pl) + 7) & ~7) + 4                # (the read's destination a multiple of 8: the CD's DMA
-                                                 #  goes to the address / 8 - 6 bytes early, EC's chunk walk ran wild)
-    pl += bytes(r0 - len(pl))
     for b, off in zip(sw['banks'], sw['offs']):
         pl[A5 + 2 + 4 * b:A5 + 6 + 4 * b] = (r0 + off - A5).to_bytes(4, 'big')
     assert len(sw['fight']) == len(sw['fatality'])
-    pl += sw['fight']
+    assert not any(pl[r0 - 4:tail]), f'{host("PL")}: the room before his tail isn\'t free'
+    pl[r0:r0 + len(sw['fight'])] = sw['fight']
     data = bytes(4) + sw['fatality']
     secs = (len(data) + 2047) // 2048
-    assert r0 - 4 + 2048 * secs <= MAX_PL, f'{host("PL")}: the fatality\'s read runs past his room by {r0 - 4 + 2048 * secs - MAX_PL}'
+    assert r0 - 4 + 2048 * secs == tail <= len(pl) <= MAX_PL
     # player 2's read is the CD's DMA into PRG-RAM from $51800: it doesn't run on into Word RAM as EC's loader
     # does (scorpion_full.MAX_PL) but wraps to PRG-RAM's start, over the sub CPU's own code - a hang as his
     # fatality starts (Raiden's, 472 bytes past it, once)
@@ -235,7 +246,8 @@ def swap_place(ec, sw, tail=None):
         f'{host("PL")}: as player 2 the fatality\'s read runs past PRG-RAM\'s end by {r0 - 4 + 2048 * secs - P2_DMA_ROOM}'
     lba = ec.add_file(f'{HOST}SW.PAK', data)
     ids = ec_file_ids(ec.read_file('SUB.BIN'))
-    pl[at + 4:at + 18] = (lba.to_bytes(4, 'big') + secs.to_bytes(4, 'big') + (r0 - 4 - tail).to_bytes(4, 'big')
+    pl[at + 4:at + 18] = (lba.to_bytes(4, 'big') + secs.to_bytes(4, 'big')
+                          + ((r0 - 4 - tail) & 0xFFFFFFFF).to_bytes(4, 'big')   # (before the tail: negative)
                           + ids.index(host('PL')).to_bytes(2, 'big'))
     ec.replace_file(host('PL'), bytes(pl))
     print(f'        {HOST}SW.PAK: his fatality\'s poses, {len(data)} bytes, read to +${r0 - 4:X} of {host("PL")} '
@@ -1322,6 +1334,8 @@ def scorpion_inputs(ec, sources):
     pl = ec.read_file(host('PL'))
     end = pl_chain_end(pl)
     mkinputs.SCO_TAIL['off'] = (end + 4 + 1) & ~1
+    if SWAP_ART.get(SPEC.key):           # (his fatality's set first, then his tail: swap_layout)
+        mkinputs.SCO_TAIL['off'] = swap_layout(end, SWAP_ART[SPEC.key])[1]
     mkinputs.SWAP['on'] = bool(SWAP_ART.get(SPEC.key))   # (his fatality's poses read at its start: f_load)
     plyr, bla, extra = mkinputs.build(ec.read_file('PLYR.CO'), mkinputs.spear_script(ec.read_file(host('CO'))),
                                       0x6000 + at)
@@ -1476,6 +1490,8 @@ def mk_code(ec, sources):
         pl = ec.read_file(host('PL'))
         end = pl_chain_end(pl)
         mkinputs.GEN_TAIL['off'] = (end + 4 + 1) & ~1     # past the zero length that stops EC's loader
+        if SWAP_ART.get(SPEC.key):           # (his fatality's set first, then his tail: swap_layout)
+            mkinputs.GEN_TAIL['off'] = swap_layout(end, SWAP_ART[SPEC.key])[1]
         from mkprojectile import chunks
         sh = next((o for o, ln, t in chunks(pl) if t == 4 and int.from_bytes(pl[o + 10:o + 12], 'big') // 4 == mkinputs.FX_SHEET.get(HOST_ID)), None)
         mkinputs.GEN_TAIL['fx_src'] = int.from_bytes(pl[sh + 12:sh + 14], 'big') // 2 if sh is not None else 0   # its tile source's id

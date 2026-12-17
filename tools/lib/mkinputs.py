@@ -2788,7 +2788,10 @@ def _free_slots(mk_dir, skip=()):
 
 
 EXTRA_FRAMES = 24                  # frames appended to sheet $43 per MK fighter (scorpion_full.grow_sheet)
-EXTRA_FRAMES_OF = {}               # (Raiden's .PL had no room: Blade's blast sheet, $45, now stripped)
+EXTRA_FRAMES_OF = {'mk_moves_sonya': 32, 'mk_moves_raiden': 30}   # (Raiden's .PL had no room: Blade's blast
+                                   #  sheet, $45, now stripped. Sonya: 8 more for her knockdown's 18 poses - her
+                                   #  sweep's fall kept its 11; Raiden: 6 more, his knockdown 13 and his sweep's 10,
+                                   #  his .PL's room since his fatality's read lands before his tail: swap_layout)
 BLADE_43_FRAMES = 18               # Blade's count on sheet $43
 
 
@@ -3379,7 +3382,7 @@ JUMP_POSES_CAP = {'mk_moves_raiden': 5}   # (Raiden, CHW.PL: 3.6 KB of room sinc
 KD_FLOOR_N = {}                 # floor poses by (fighter, action), where fewer than kd_plan's share. (Kano had just
                               # his lying 23 - his .PL had no room - till each MK pose was stored once: now lying,
                               # legs up, standing, as the others)
-KD_POSES_CAP = {'mk_moves_raiden': 8}     # (Raiden: his knockdown 8 (JUMP_POSES_CAP); all of the roll's, the
+KD_POSES_CAP = {'mk_moves_raiden': 13}    # (Raiden: his knockdown 13 (8 till 2026-12-17) (JUMP_POSES_CAP); all of the roll's, the
                               #  knockdown's and the kick reaction hit_high's poses were 5 KB over. Scorpion's 4 till
                               #  his fatality's poses were read from the disc, 2026-12: SENSW.PAK)
 JUMP_MAX_POSES = 10            # roll poses a fighter's jump may take (free slots and .PL room)
@@ -3517,9 +3520,9 @@ KD_AIR_POSES, KD_FLOOR_POSES = 8, 5   # slots it may take
 KD_KNOCKDOWN_POSES = {None: (2, 3),  # the knockdown's (air, floor) by fighter (None: the rest).
     'mk_moves': (12, 6),             # (Scorpion: room since his fatality's poses are read from the disc)
     'mk_moves_liukang': (12, 6), 'mk_moves_subzero': (12, 6), 'mk_moves_johnny': (12, 6),   # (MK's tumble: 17-23
-    'mk_moves_kano': (12, 6), 'mk_moves_raiden': (5, 3), 'mk_moves_sonya': (6, 4)}   # in the air, 6-10 on the floor;
-                              # most of the art is the sweep's fall's already. Raiden: KD_POSES_CAP; Sonya: more took
-                              # her sweep's slots) Before 2026-12 all (2, 3), for Scorpion's room. Its slots drew one
+    'mk_moves_kano': (12, 6), 'mk_moves_raiden': (8, 5), 'mk_moves_sonya': (12, 6)}  # in the air, 6-10 on the floor;
+                              # most of the art is the sweep's fall's already. Raiden: KD_POSES_CAP; Sonya: (6, 4) till her
+                              # sheet $43 had 8 more slots, 2026-12 - more took her sweep's) Before 2026-12 all (2, 3), for Scorpion's room. Its slots drew one
                               # picture till scorpion_full.pick took
                               # the pins as poses - all 13 different were 7 KB over Scorpion's .PL, 8 still 3 KB, 6 1 KB;
                               # the air's include EC's flight pose (42:18: its art is there already); the sweep's as above

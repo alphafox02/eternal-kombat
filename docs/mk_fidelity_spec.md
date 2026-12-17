@@ -429,6 +429,17 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   disarmed a hit his last press left armed ($F7 bit 1): in a mirror match won by player 2 his leaning
   frame (41:57) landed it on the dazed loser, a KO instead of the fatality. Check: mkfatalitycheck
   (his fatality and the next fight's poses, SWAP), frames of both falls looked at enlarged.
+- **Room for Raiden and Johnny: the fatality's read before the tail** (2026-12-17): the fatality's
+  set (read from the disc over the fight-only poses) sat after each fighter's tail; as player 2 the
+  read is the CD's DMA into PRG-RAM, which must end by $80000 - Raiden had 672 bytes before it, Johnny
+  1824, though their .PLs had 7.1 and 8.4 KB more. Now the set comes first after the chunk chain, its
+  read whole sectors ending where the tail starts (patches.swap_layout; ~300 bytes of padding), and
+  the tail follows: the read ends ~7 KB (Raiden) and ~15 KB (Johnny) earlier. Check: every SWAP
+  fighter's fatality as P1, P2 and in a mirror match, the flip's copies, his fight poses back after.
+- **Sonya's and Raiden's knockdowns** (2026-12-17): Sonya's 10 of MK's 29 poses -> 18 (her sheet $43
+  has 8 more frame slots: her sweep's fall kept its 11); Raiden's 8 of 25 -> 13 and his sweep's fall
+  8 -> 10 (6 more slots; CHW.PL 1.5 KB left). Raiden gets up as a white silhouette before his colours
+  come back: MK CD's own (checked on the MK disc, frame by frame), not a capture fault.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14
