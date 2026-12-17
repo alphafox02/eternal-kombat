@@ -3074,6 +3074,72 @@ def rtele_plan(mk_dir):
     return bytes(hdr) + steps + term, pins
 
 
+# Raiden's torpedo (back, back, forward) on Blade's dash ($35), a script of his own: MK's crouch,
+# spring and dive (extracted/mk_moves_raiden/torpedo poses 7-9: MK holds them 2, 5 and 3 frames), the
+# head-first flight (10) on 41:62 - Blade's strike: its hit box and hit data - for TORP_FLY ticks at
+# TORP_SPEED, and on a miss Blade's landing (41:61, 41:16). When it connects (emit_torpedo) he
+# rolls back through the air as MK's (MK CD vs Sub-Zero, frame by frame from the contact): his
+# tucked spin (poses 11-17; 18 and 19 are 14's and 15's pictures again), each step where MK's
+# shows it - px along from where the flight connected (his forward +) and his lowest pixel's height
+# over the floor, both x SCALE - then his stance where MK's lands (a snap down, as MK's: from
+# 52 px). (MK pose, ticks of 2 frames, x, height)
+TORP_MOVE = 0x35
+TORP_SPEED = 7                 # px a frame flying (MK ~7.5; the header's speed is a tick's. Blade's dash
+                               #  went at half of it until his module doubled it for 41:62: not our script)
+TORP_STEPS = ((7, 1, 0x4116, 0x0002, False), (8, 2, 0x4117, 0x0002, False), (9, 2, 0x4161, 0x0002, False),
+              (10, 19, 0x4162, 0x0402, True),
+              (9, 3, 0x4161, 0, False), (7, 2, 0x4116, 0, False))
+TORP_TUMBLE = ((11, 2, 5, 70), (12, 1, -12, 73), (13, 1, -30, 90), (14, 1, -39, 108), (15, 1, -25, 115),
+               (16, 1, -41, 121), (11, 1, -38, 117), (12, 1, -51, 110), (17, 1, -61, 122), (13, 1, -72, 122),
+               (14, 2, -81, 122), (15, 1, -67, 128), (16, 1, -86, 124), (11, 1, -83, 108), (12, 1, -96, 100),
+               (17, 1, -106, 101), (13, 1, -117, 87), (14, 1, -126, 86), (15, 1, -112, 82), (16, 1, -128, 70),
+               (11, 1, -122, 52), (11, 1, -149, 0),   # (MK: 4 frames at 52 px, then his stance: the ball
+               (None, 1, -149, 0))     # lands under it a tick first - a step's place reaches the screen a frame
+                                       # after its picture: his stance stood a frame in the air) his stance (40:00)
+TORP_SLOTS = {11: 0x4130, 12: 0x4131, 13: 0x4132, 14: 0x4134, 15: 0x4140, 16: 0x4141, 17: 0x4142, None: 0x4000}
+TORP_BLANK = (0x4143, 0x4144, 0x4145)   # (41:40-45 held the old teleport's poses: shown by nothing since)
+TORP_EDGE = 25                 # px: EC keeps a fighter this far inside the screen's edges (measured)
+TORP_ACTION = 'torpedo_tumble'
+TORP_REACTION = 0x3F           # its hit knocks her back and down (mkscripts.KNOCKDOWN_REACTION: the sweep's,
+                               #  MK's roundhouse). Blade's dash's $1C flung her ~150 px, to the screen's
+                               #  edge, and he had no room to roll back: MK's Sub-Zero ends ~60 px back
+
+
+def torp_tumble_at():
+    """The tumble's first step: after the flight's steps and their end marker."""
+    return len(TORP_STEPS) + 1
+
+
+def torp_plan(mk_dir):
+    """(script bytes in Blade's numbering, art pins) for Raiden's torpedo on move $35: the flight's
+    steps (the header's count), Blade's end marker, the tumble's steps (emit_torpedo jumps there),
+    the marker again. Pins: TORP_ACTION's poses (TORP_BLANK: torp_blank)."""
+    import scorpion_full as sf
+    from inputs import ROOT
+    co = open(os.path.join(ROOT, 'extracted', 'ec_us', 'BLA.CO'), 'rb').read()
+    head = 0x4F74                        # Blade's dash: table slot $D4, 7 steps
+    assert co[head:head + 4] == bytes.fromhex('00d40006') and co[head + 4:head + 8] == bytes.fromhex('000a0000')
+    hit = co[head + 20 + 12 * 4 + 10:head + 20 + 12 * 5]       # its 41:62 step's hit data
+    assert co[head + 20 + 12 * 4:head + 22 + 12 * 4] == b'\x41\x62' and hit == bytes.fromhex('0c1c')
+    hit = bytes([hit[0], TORP_REACTION])  # (Blade's damage)
+    hdr = bytearray(co[head:head + 20])
+    hdr[2:4] = (len(TORP_STEPS) - 1).to_bytes(2, 'big')
+    hdr[4:8] = (2 * TORP_SPEED << 16).to_bytes(4, 'big')
+    term = bytes(co[head + 20 + 12 * 7:head + 20 + 12 * 8])     # Blade's: $00D8 ...
+    assert int.from_bytes(term[:2], 'big') < 0x100
+    steps = b''.join(struct.pack('>HHHHH', f, n, 0, 0, fl) + (hit if h else bytes(2))
+                     for _, n, f, fl, h in TORP_STEPS)
+    tumble = b''.join(struct.pack('>HHHHHH', TORP_SLOTS[k], n, 0, 0, 0, 0) for k, n, _, _ in TORP_TUMBLE)
+    assert sf.SCALE and all(n >= 1 for _, n, _, _ in TORP_TUMBLE)
+    pins = [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for k, f in TORP_SLOTS.items() if k is not None]
+    return bytes(hdr) + steps + term + tumble + term, pins
+
+
+def torp_blank():
+    """('none', pins): TORP_BLANK's slots drawn empty."""
+    return 'none', [f'{f >> 8:02x}:{f & 0xFF:02x}=0' for f in TORP_BLANK]
+
+
 ICE_MOVE = RTELE_MOVE          # Reptile's ice blast: Blade's $31 with our script (his $34 is the spear)
 RS_SOUNDS = {}                 # Reptile's spear lines: 'yank', 'scream_m', 'scream_f' -> his bank's ids
                                #  (patches.mk_voice, GENERIC_VOICE['reptile'])
@@ -4045,34 +4111,29 @@ FLOOR_Y = 0x1496              # (a6): the fighters' floor line
 POS_Y = (0x38, 0x3C, 0x52, 0x58, 0xB6, 0xBC)   # a fighter's y, every copy (ecstage.POS_Y)
 
 
-def emit_rtele(a):
+def emit_rtele(a, script):
     """Raiden's teleport (a1 = him): as his move $31 script steps on to step
     RTELE_AT, he is put RTELE_BEHIND px past his opponent and turned round.
     This runs once a tick, before his script steps on: it sees a step the tick
     after the step began, so it goes by the step before (a tick long): moved
     as its next frame is set (a frame of the pool there before the feet rise,
     its picture two frames on: by step RTELE_AT itself, the feet rose a frame
-    where he stood). Uses d0/d1/a0/a2."""
+    where he stood). In torp_code (his .PL's tail: a3 = it, script = his teleport's offset in it; a2 =
+    its vars, 6(a2) this one's flag). Uses d0/d1/a0."""
     assert RTELE_STEPS[RTELE_AT - 1][1] == 1
-    a.pcrel(0x45FA, 'rt_flag')           # lea flag(pc),a2
     a.w(0x3029, 0x00BE)                  # move.w $BE(a1),d0
     a.w(0x0240, 0x7FFF)                  # andi.w #$7FFF,d0
     a.w(0x0C40, RTELE_MOVE)              # cmpi.w #$31,d0
     a.bcc(0x67, 'rt_in')
-    a.w(0x4252)                          # clr.w (a2)
+    a.w(0x426A, 0x0006)                  # clr.w 6(a2)
     a.bccw(0x60, 'rt_x')
     a.label('rt_in')
-    a.w(0x4A52)                          # tst.w (a2)           done this time
+    a.w(0x4A6A, 0x0006)                  # tst.w 6(a2)          done this time
     a.bccw(0x66, 'rt_x')
-    if SCRIPT_TAIL:                      # his scripts in his .PL's tail (generic_block)
-        a.bccw(0x61, 'pl_tail')          # bsr pl_tail         a0 = the tail
-        a.w(0xD0FC, SCRIPT_TAIL[RTELE_MOVE])   # adda.w #script,a0
-    else:
-        a.pcrel(0x41FA, f'gs_{RTELE_MOVE}')    # lea script(pc),a0
-    a.w(0x41E8, 20 + 12 * (RTELE_AT - 1))   # lea step(a0),a0
+    a.w(0x41EB, script + 20 + 12 * (RTELE_AT - 1))   # lea step(a3),a0
     a.w(0xB1E9, 0x00AE)                  # cmpa.l $AE(a1),a0
     a.bccw(0x66, 'rt_x')
-    a.w(0x34BC, 0x0001)                  # move.w #1,(a2)
+    a.w(0x357C, 0x0001, 0x0006)          # move.w #1,6(a2)
     a.w(0x2069, 0x008C)                  # movea.l $8C(a1),a0   his opponent
     a.w(0x3028, 0x004E)                  # move.w $4E(a0),d0
     a.w(0x3229, 0x004E)                  # move.w $4E(a1),d1
@@ -4087,10 +4148,137 @@ def emit_rtele(a):
         a.w(0x3340, o)                   # move.w d0,o(a1)
     a.w(0x0869, 0x0003, 0x0020)          # bchg #3,$20(a1)      facing him
     a.w(0x0869, 0x0003, 0x0100)          # bchg #3,$100(a1)
-    a.bcc(0x60, 'rt_x')
-    a.label('rt_flag')
-    a.w(0)
     a.label('rt_x')
+
+
+def torp_code(script, tele):
+    """Raiden's torpedo rolls back when it connects (a1 = him, once a tick, before his script steps on):
+    in his flight step (move $35 showing 41:62), once its hit is spent ($F7 bit 1 cleared: hit or
+    blocked), his script goes on at the tumble (torp_plan: $AE, the step running - EC steps on
+    from it - so the one before; steps counted afresh in $C2/$C4, this step ending now) and the flight's travel stops; where he was is kept. On each tumble step
+    after (it sees a step the tick after it began, as its picture shows: emit_rtele) he is put at
+    the step's x from there (his facing's way, inside the screen's edges: TORP_EDGE) and lifted to
+    its height (his ground y, $B6 - which EC copies to $52 - the floor less it: as Sonya's square
+    wave, emit_sq_lift); hit in the air, the hit is a knockdown. Out of the move, the floor again
+    (a knockdown keeps EC's own fall). Position-free: it runs in his .PL's tail (TORP_TAIL), called by
+    emit_torpedo with a0 = the tail, a2 = its vars (+0 lifted, a bit a player; +2/+4 where it
+    connected, a word a player; +6 emit_rtele's flag); script, tele: his torpedo's and his teleport's
+    offsets in the tail. His teleport's emit_rtele runs here first. Uses d0/d1/a0/a2; d2-d3/a3 kept."""
+    a = Asm(0)
+    at = torp_tumble_at()
+    n = len(TORP_TUMBLE)
+    a.w(0x48E7, 0x3010)                  # movem.l d2-d3/a3,-(sp)
+    a.w(0x2648)                          # movea.l a0,a3       the tail
+    emit_rtele(a, tele)                  # (his teleport's, first: block room)
+    a.w(0x7200)                          # moveq #0,d1         his bit
+    a.w(0xB3FC); a.l(0x2E188)            # cmpa.l #P1,a1
+    a.bcc(0x67, 'tq_p')
+    a.w(0x7201)                          # moveq #1,d1
+    a.label('tq_p')
+    a.w(0x3029, 0x00BE)                  # move.w $BE(a1),d0
+    a.w(0x0240, 0x7FFF)                  # andi.w #$7FFF,d0
+    a.w(0x0C40, TORP_MOVE)               # cmpi.w #$35,d0
+    a.bccw(0x66, 'tq_off')
+    a.w(0x41EB, script)                  # lea script(a3),a0
+    a.w(0x0C69, fr(0x4162), 0x001A)      # cmpi.w #41:62,$1A(a1)   the flight
+    a.bcc(0x66, 'tq_step')
+    a.w(0x0829, 0x0001, 0x00F7)          # btst #1,$F7(a1)     its hit not yet spent
+    a.bcc(0x66, 'tq_step')
+    a.w(0x41E8, 20 + 12 * (at - 1))      # lea tumble-12(a0),a0
+    a.w(0xB1E9, 0x00AE)                  # cmpa.l $AE(a1),a0   (on its way already)
+    a.bccw(0x67, 'tq_x')
+    a.w(0x2348, 0x00AE)                  # move.l a0,$AE(a1)   next step: the tumble's first
+    a.w(0x4269, 0x00C2)                  # clr.w $C2(a1)
+    a.w(0x337C, n, 0x00C4)               # move.w #steps,$C4(a1)
+    a.w(0x42A9, 0x005E)                  # clr.l $5E(a1)       no more flight
+    a.w(0x42A9, 0x00C6)                  # clr.l $C6(a1)
+    a.w(0x2069, 0x0088)                  # movea.l $88(a1),a0
+    a.w(0x2050)                          # movea.l (a0),a0
+    a.w(0x317C, 0x0001, 0x0026)          # move.w #1,$26(a0)    this step ends now
+    a.w(0x3001)                          # move.w d1,d0
+    a.w(0xD040)                          # add.w d0,d0
+    a.w(0x35A9, 0x004E, 0x0002)          # move.w $4E(a1),2(a2,d0.w)   where it connected
+    a.bccw(0x60, 'tq_x')
+    a.label('tq_step')                   # a tumble step showing? (its index: $AE is its step)
+    a.w(0x2029, 0x00AE)                  # move.l $AE(a1),d0
+    a.w(0x9088)                          # sub.l a0,d0
+    a.w(0x0480); a.l(20 + 12 * at)       # subi.l #first,d0
+    a.bccw(0x6B, 'tq_x')                 # bmi: before it
+    a.w(0x80FC, 12)                      # divu #12,d0
+    a.w(0x0C40, n)                       # cmpi.w #n,d0
+    a.bccw(0x64, 'tq_x')                 # bcc: past it
+    a.w(0xE548)                          # lsl.w #2,d0
+    a.pcrel(0x41FA, 'tq_tab')            # lea tab(pc),a0
+    a.w(0x3430, 0x0000)                  # move.w 0(a0,d0.w),d2   x from where it connected
+    a.w(0x3630, 0x0002)                  # move.w 2(a0,d0.w),d3   height
+    a.w(0x0829, 0x0003, 0x0020)          # btst #3,$20(a1)     facing left?
+    a.bcc(0x67, 'tq_r')
+    a.w(0x4442)                          # neg.w d2
+    a.label('tq_r')
+    a.w(0x3001)                          # move.w d1,d0
+    a.w(0xD040)                          # add.w d0,d0
+    a.w(0xD472, 0x0002)                  # add.w 2(a2,d0.w),d2
+    a.w(0x3039); a.l(CAMERA_X)           # move.w CAMERA_X,d0
+    a.w(0x0640, TORP_EDGE)               # addi.w #edge,d0
+    a.w(0xB440)                          # cmp.w d0,d2
+    a.bcc(0x6C, 'tq_l')                  # bge
+    a.w(0x3400)                          # move.w d0,d2
+    a.label('tq_l')
+    a.w(0x0640, 320 - 2 * TORP_EDGE)     # addi.w #320-2*edge,d0
+    a.w(0xB440)                          # cmp.w d0,d2
+    a.bcc(0x6F, 'tq_h')                  # ble
+    a.w(0x3400)                          # move.w d0,d2
+    a.label('tq_h')
+    for o in (0x36, 0x3A, 0x4E, 0x56, 0xB2, 0xBA):   # every copy of his x (emit_rtele)
+        a.w(0x3342, o)                   # move.w d2,o(a1)
+    a.w(0x4A43)                          # tst.w d3             in the air: a hit knocks him down
+    a.bcc(0x67, 'tq_nohit')              # (as emit_sq_lift)
+    a.w(0x0829, 0x0005, 0x0100)          # btst #5,$100(a1)    a hit reaction pending?
+    a.bcc(0x67, 'tq_nohit')
+    a.w(0x0C69, 0x001A, 0x0118)          # cmpi.w #$1A,$118(a1)   an ordinary one
+    a.bcc(0x66, 'tq_nohit')
+    a.w(0x5469, 0x0118)                  # addq.w #2,$118(a1)  -> the knockdown
+    a.label('tq_nohit')
+    a.w(0x03D2)                          # bset d1,(a2)
+    a.w(0x4443)                          # neg.w d3
+    a.w(0xD66E, 0x1496)                  # add.w $1496(a6),d3  the floor
+    a.w(0x3343, 0x00B6)                  # move.w d3,$B6(a1)
+    a.w(0x3343, 0x0052)                  # move.w d3,$52(a1)
+    a.bccw(0x60, 'tq_x')
+    a.label('tq_off')                    # out of the move: lifted by us?
+    a.w(0x0312)                          # btst d1,(a2)
+    a.bccw(0x67, 'tq_x')
+    a.w(0x0392)                          # bclr d1,(a2)
+    a.w(0x0C40, 0x001C)                  # cmpi.w #$1C,d0      knockdown: EC's own fall from here
+    a.bcc(0x67, 'tq_x')
+    a.w(0x302E, 0x1496)                  # move.w $1496(a6),d0  the floor
+    a.w(0x3340, 0x00B6)                  # move.w d0,$B6(a1)
+    a.w(0x3340, 0x0052)                  # move.w d0,$52(a1)
+    a.bccw(0x60, 'tq_x')
+    a.label('tq_tab')
+    import scorpion_full as sf
+    for _k, _n, x, h in TORP_TUMBLE:
+        a.w(round(x * sf.SCALE) & 0xFFFF)
+        a.w(round(h * sf.SCALE))
+    a.label('tq_x')
+    a.w(0x4CDF, 0x080C)                  # movem.l (sp)+,d2-d3/a3
+    a.w(0x4E75)                          # rts
+    return a.build()
+
+
+TORP_TAIL = {}                 # 'off': torp_code's offset in his .PL's tail (generic_block)
+
+
+def emit_torpedo(a):
+    """(a1 = Raiden, once a tick) torp_code - his torpedo's roll and his teleport's move - in his .PL's
+    tail, with its vars here. Uses d0/d1/a0/a2."""
+    a.pcrel(0x45FA, 'tq_vars')           # lea vars(pc),a2
+    a.bccw(0x61, 'pl_tail')              # bsr pl_tail         a0 = the tail
+    a.w(0x4EA8, TORP_TAIL['off'])        # jsr torp_code(a0)
+    a.bcc(0x60, 'tq_go')
+    a.label('tq_vars')
+    a.w(0); a.w(0); a.w(0); a.w(0)
+    a.label('tq_go')
 
 
 SUBZERO_ID = 20
@@ -7073,7 +7261,7 @@ def r_generic(a, scripts, fwd, back, hit, throw, sounds={}, leg=None, kick=None)
     a.w(0x816D, 0x00A0)                  # or.w d0,$A0(a5)
     a.label('g_nthr')
     if SCORPION_ID == RAIDEN_ID:
-        emit_rtele(a)
+        emit_torpedo(a)                  # his torpedo rolls back when it connects; his teleport (emit_rtele)
     if SCORPION_ID == LIUKANG_ID:
         emit_flykick_stop(a)             # his flying kick floats back when it connects
     emit_throwcall(a)                    # his throw's victim lands like MK's
@@ -8106,6 +8294,7 @@ def generic_block(fid, sheet_shift, mk_dir, sounds=None):
                               if b != CTRL_ROOM], pieces=[])
         if fid == RAIDEN_ID:
             scripts[RTELE_MOVE] = rtele_plan(mk_dir)[0]
+            scripts[TORP_MOVE] = torp_plan(mk_dir)[0]    # his torpedo: MK's timeline and the roll back
         if fid == REPTILE_ID:
             scripts[ICE_MOVE] = ice_plan(mk_dir)[0]
         if fid == JOHNNY_ID:
@@ -8159,6 +8348,11 @@ def generic_block(fid, sheet_shift, mk_dir, sounds=None):
             _f, _b, _ = jump_plan(MK_DIR_BY_ID[fid])
             JUMP_TAIL['off'] = len(tail)
             tail += b''.join(fr(f).to_bytes(2, 'big') for f in _f + _b + jump_up_plan(MK_DIR_BY_ID[fid]))
+        TORP_TAIL.clear()
+        if fid == RAIDEN_ID and GEN_TAIL['off'] is not None:   # his torpedo's roll (emit_torpedo: block room)
+            tail += bytes(len(tail) % 2)
+            TORP_TAIL['off'] = len(tail)
+            tail += torp_code(SCRIPT_TAIL[TORP_MOVE], SCRIPT_TAIL[RTELE_MOVE])
         GEN_TAIL['data'] = bytes(tail)
         a = Asm(0)
         GEN_LOW.clear()

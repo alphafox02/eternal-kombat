@@ -39,9 +39,11 @@ RAIDEN = Spec(key='raiden', name='RAIDEN', host='CHW', host_id=19, mk_dir='mk_mo
               aliases={'spear': 'lightning', 'teleport_mk': 'torpedo', 'lying': 'knockdown',
                        'jumpup_c': 'jump_c', 'jumpup_a': 'jump_a', 'fatality': 'torpedo',
                        'fatality_fire': 'lightning', 'fatality_skeleton': 'teleport', 'teleport': 'teleport'},
-              # his torpedo is Blade's dash (frames 41:16, 41:17, 41:61, 41:62 with the hit,
-              # 41:61, 41:16): MK's crouch, spring, dive and the head-first flight
+              # his torpedo on Blade's dash, a script of its own (mkinputs.torp_plan): MK's crouch, spring,
+              # dive and the head-first flight on Blade's frames (41:62 the hit), his roll back after a hit
               extra=[('torpedo', ['41:16=7', '41:17=8', '41:61=9', '41:62=10']),
+                     (__import__('mkinputs').TORP_ACTION, __import__('mkinputs').torp_plan('mk_moves_raiden')[1]),
+                     __import__('mkinputs').torp_blank(),
                      (__import__('mkinputs').RTELE_ACTION, __import__('mkinputs').rtele_plan('mk_moves_raiden')[1])]   # his MK teleport (move $31)
                     + __import__('mkinputs').cap_pins('raiden'),     # his electrocution (mkinputs.emit_gfatal)
               exact=False, strip=False, blood=True, alt='dim',
@@ -1369,10 +1371,10 @@ def mk_attack_scripts(ec, sources):
 
 # Blade's dash (move $35, BLA.CO $4F74: header speed 10 px/frame, its 41:62
 # step 6 ticks: ~13 frames, ~130 px) as the MK fighters' flights: (px/frame,
-# ticks of 2 frames). MK (measured): Raiden's torpedo flies ~38 frames head
-# first across the screen; Sub-Zero's slide covers ~100 px
+# ticks of 2 frames). MK (measured): Sub-Zero's slide covers ~100 px (Raiden's torpedo: a script
+# of its own, mkinputs.torp_plan)
 DASH_SCRIPT = 0x4F74
-DASH_TUNE = {'raiden': (7, 19), 'subzero': (6, 9), 'liukang': (7, 12), 'kano': (6, 12), 'sonya': (7, 12)}
+DASH_TUNE = {'subzero': (6, 9), 'liukang': (7, 12), 'kano': (6, 12), 'sonya': (7, 12)}
 # Sonya's square wave: the dash's steps (41:16 41:17 41:16 41:61 41:62 41:61 41:16) were
 # standing, flying, standing - up and down in a frame. Her own frames for the rise and the
 # drop (41:30-34: in no Blade script; patches.SONYA pins MK's poses 10, 11, 17, 18 to them).

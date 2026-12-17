@@ -189,6 +189,8 @@ def main():
             jobs.append((f'Johnny shadow kick (P{side + 1}{" mirror" if mirror else ""})',
                          PY + [T('shadowkickcheck.py')] + (['--as-p2'] if side else []) + (['--mirror'] if mirror else [])
                          + (['--verify-art'] if side == 0 and not mirror else [])))
+            jobs.append((f'Raiden torpedo and its roll back (P{side + 1}{" mirror" if mirror else ""})',
+                         PY + [T('torpedocheck.py')] + (['--as-p2'] if side else []) + (['--mirror'] if mirror else [])))
     # EC Vendettas with per-victim poses (their MK slots were empty or a host's: hangs);
     # the build's own switch (--keep-block), to the final statistics
     for name, w, l, more in (('Trident on Raiden', 4, 7, []), ('Midknight on Raiden', 5, 7, []),

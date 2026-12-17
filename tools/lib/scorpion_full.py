@@ -74,7 +74,7 @@ def load_order(root, name):
     return [int(v) for v in open(os.path.join(d, 'order.txt')).read().split()]
 
 
-CAPTURE_OF = {'hit_seq': 'hit_high', 'throw_seq': 'throw', 'kick_seq': 'hit_kick', 'spear_bare': 'spear'}   # art groups drawn from another action's capture
+CAPTURE_OF = {'torpedo_tumble': 'torpedo', 'hit_seq': 'hit_high', 'throw_seq': 'throw', 'kick_seq': 'hit_kick', 'spear_bare': 'spear'}   # art groups drawn from another action's capture
 
 
 def load_action(root, name):
@@ -799,7 +799,7 @@ FATAL_ACTIONS = {'fatality', 'fatality_fire', 'fatality_skeleton', 'fatality_mk'
                  'fatality_mk_victim'}
 SWAP_SAFE = {'throw_seq', 'leggrab', 'swept', 'knockdown', 'roundhouse', 'sweep', 'jump_fwd', 'jump_back',
              'jump_up', 'jump_a', 'jump_x', 'jump_c', 'jump_z', 'jumpup_a', 'jumpup_c', 'squarewave', 'rings',
-             'lightning', 'teleport', 'teleport_mk', 'teleport_split', 'torpedo', 'greenbolt', 'shadowkick'}
+             'lightning', 'teleport', 'teleport_mk', 'teleport_split', 'torpedo', 'torpedo_tumble', 'greenbolt', 'shadowkick'}
 SWAP_MARGIN = 1.0                # the fight-only poses laid under the fatality's: at least as many bytes (estimated)
 
 

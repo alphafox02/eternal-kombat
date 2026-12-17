@@ -406,6 +406,19 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   kick and floats back ~56 px in 25 frames, holds, and lands 38 frames after the contact. Now the dash
   header's speed is 15 px a tick, and at the contact (emit_flykick_stop) his velocity turns to 6 px a
   tick backwards and the kick is held 16 ticks more, then the landing. Check: flykickcheck.py (both sides).
+- **Raiden's torpedo rolls back when it connects, as MK's** (2026-12-16): ours flew on ~44 frames
+  past the hit at the floor's level and stood up out of the dive; MK's Raiden, on contact, rolls back
+  through the air in a tucked spin (poses 11-17; 46 frames, ~130 px up, ~125 px back) and drops into
+  his stance. Now his torpedo is a script of its own (mkinputs.torp_plan: MK's crouch, spring and dive
+  timing, the flight at 7 px a frame) and at the contact emit_torpedo jumps it to the roll: each step
+  where MK's shows it (measured frame by frame on MK CD), lifted as Sonya's square wave is and kept
+  inside the screen's edges; the ball lands under his stance a tick before it (a step's place reaches
+  the screen a frame after its picture). The hit knocks the victim back and down ($3F, the sweep's)
+  instead of Blade's dash's fling across the screen ($1C: she ended at the screen's edge, ~150 px,
+  and he had no room to roll back; MK's Sub-Zero ~60, ours ~95-107). The roll's 7 poses went on frame
+  slots the old teleport's poses had held (41:40-45) and the teleport punch's (41:30-34): Raiden's
+  .PL ended ~1 KB smaller. Still a frame off: the first frame of the roll shows the ball where he
+  flew (its place a tick later). Check: torpedocheck.py (either side, mirror).
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14

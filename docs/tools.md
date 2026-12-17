@@ -151,6 +151,7 @@ Run after a build. `allchecks.py` runs them all (and a few library tools with `-
 | `poolcheck.py` | No free effect object (patches.ec_object_pool): with EC's free count held at 0, fighters trade hits for 400 frames and the sub CPU and object list survive. |
 | `reptilecheck.py` | Reptile (fighter 26, MK's secret) in a duel against Kano on the Pit's bottom: his ice blast, slide and spear. |
 | `roundendcheck.py` | Does every knockout lead to the next round? |
+| `torpedocheck.py` | Raiden's torpedo (back, back, forward), either side and in a mirror match: MK's crouch, spring, dive and flight at ~7 px a frame; on contact the victim knocked back and down (not across the screen) and Raiden's tucked roll back through the air, each step at MK's height and place (inside the screen's edges), then his stance on the floor. |
 | `shadowkickcheck.py` | Check Johnny's shadow-kick pose, overflow object, hit and cleanup. |
 | `shangcheck.py` | Shang Tsung (fighter 11, the Contest's first boss) against MK's own Shang (tools/lib/mkshangref.py, docs/notes/2026-11.md). |
 | `soakcheck.py` | A long fight that must never freeze: Kano jumps in at the CPU's Reptile on the Pit, both healths kept full. |
