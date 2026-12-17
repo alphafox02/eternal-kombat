@@ -7897,16 +7897,33 @@ def emit_johnny_shadow(a):
     a.bccw(0x67, 'jk_exit')
     a.label('jk_have')
     a.w(0x2652)                         # a3 = effect object
-    # The effect is displayed two frames after this update, as the fighter
-    # advances from 41:30 to the clipped 41:31 frame.
-    a.w(0x0C69, fr(0x4130), 0x001A)
+    # This runs once a tick (2 frames), before his script steps on: what it sets is on screen the
+    # next frame, his new frame two frames on (unpacked in two slices). So the effect can't be
+    # switched on the frames 41:31 is drawn, only a frame before them: it shows for two ticks, as
+    # he steps 41:30 -> 41:31 and 41:31 -> 41:62, both of 41:31's frames whole (one tick: the
+    # head and arms alone over 41:30 a frame, then 41:31 a frame headless), the frames before and
+    # after an afterimage of the far shadow's head. Placed where he is drawn on 41:31's frame in
+    # each tick: its first, 2 frames on at SHADOW_SPEED (as of this update), then its second, one
+    # frame on (measured: one tick behind it stood 14 px back)
+    a.w(0x3029, 0x001A)                 # move.w $1A(a1),d0
+    a.w(0x7200 | 2 * SHADOW_SPEED)     # moveq #lead,d1
+    a.w(0x0C40, fr(0x4130))            # cmpi.w #41:30,d0
+    a.bcc(0x67, 'jk_show')
+    a.w(0x7200 | SHADOW_SPEED)         # moveq #lead,d1
+    a.w(0x0C40, fr(0x4131))            # cmpi.w #41:31,d0
     a.bcc(0x67, 'jk_show')
     a.w(0x377C, 0xFF00, 0x0052)       # hide until the cropped frame
     a.bcc(0x60, 'jk_exit')
     a.label('jk_show')
     a.w(0x377C, fr_fx(frame), 0x001A)
     a.w(0x3769, 0x0020, 0x0020)       # same facing
-    a.w(0x3769, 0x004E, 0x004E)
+    a.w(0x3029, 0x004E)                 # move.w $4E(a1),d0
+    a.w(0x0829, 0x0003, 0x0020)       # btst #3,$20(a1)      facing left?
+    a.bcc(0x67, 'jk_right')
+    a.w(0x4441)                         # neg.w d1
+    a.label('jk_right')
+    a.w(0xD041)                         # add.w d1,d0
+    a.w(0x3740, 0x004E)                 # move.w d0,$4E(a3)
     a.w(0x3769, 0x0052, 0x0052)
     a.label('jk_exit')
     a.w(0x4CDF, 0x7FFF)

@@ -3,8 +3,11 @@
 """Check Johnny's shadow-kick pose, overflow object, hit and cleanup.
 
 A fresh duel places Johnny against Shadow, or against another Johnny with
---mirror. The cropped flight pose must coincide with a visible effect object;
-it must be removed after the move, and the kick must damage the opponent.
+--mirror. The cropped flight pose must coincide with a visible effect object,
+from its first update to its next tick's end (the effect is drawn a frame after
+it is set, his frame two: shown on 41:31's updates only, it stood over 41:30 a
+frame and left 41:31 headless a frame); it must be removed after the move, and
+the kick must damage the opponent.
 
     shadowkickcheck.py [--as-p2] [--mirror] [--verify-art] [--state STATE] [--disc CUE]
 """
@@ -95,16 +98,22 @@ def main():
         before = W(r, victim + 0x76)
         fwd, back = ('left', 'right') if port else ('right', 'left')
         started = shown = cleaned = False
+        on_frame, on_effect, t = set(), set(), 0
         for held, n in (({back}, 3), (set(), 2), ({fwd}, 3), ({'a'}, 4), (set(), 120)):
             c.buttons[port] = held
             for _ in range(n):
                 c.run(1)
+                t += 1
                 r = c.prg_ram()
                 move = W(r, actor + 0xBE) & 0x7FFF
                 frame = W(r, actor + 0x1A)
                 started |= move == 0x35
                 objects = [o for o in range(0x2CABC, 0x2E080, 0xA6)
                            if W(r, o + 0x1A) == EFFECT_FRAME and any(r[o:o + 8])]
+                if frame == CROPPED_FRAME:
+                    on_frame.add(t)
+                if any(W(r, o + 0x52) < 0xFF00 for o in objects):
+                    on_effect.add(t)
                 if frame == CROPPED_FRAME:
                     shown |= any(W(r, o + 0x52) < 0xFF00 and
                                  abs(W(r, o + 0x4E) - W(r, actor + 0x4E)) < 20 for o in objects)
@@ -113,8 +122,11 @@ def main():
         r = c.prg_ram()
         after = W(r, victim + 0x76)
         sound, why = pools_ok(r)
-        ok = started and shown and cleaned and after < before and sound
-        print(f'shadow kick: started {started}, overflow visible {shown}, cleaned {cleaned}, '
+        timed = (bool(on_frame) and on_frame <= on_effect and min(on_effect) == min(on_frame)
+                 and max(on_frame) + 1 in on_effect and max(on_effect) <= max(on_frame) + 3)
+        ok = started and shown and timed and cleaned and after < before and sound
+        print(f'shadow kick: started {started}, overflow visible {shown}, '
+              f'over its frame\'s ticks {timed} ({sorted(on_frame)} / {sorted(on_effect)}), cleaned {cleaned}, '
               f'health {before} -> {after}, {why} -> {"ok" if ok else "FAILED"}')
         sys.exit(0 if ok else 1)
 
