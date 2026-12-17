@@ -27,7 +27,7 @@ class Spec:
         self.__dict__.update(kw)
 
 
-SCORPION = Spec(key='scorpion', name='SCORPION', host='SEN', host_id=22, mk_dir='mk_moves', ai='SEN.AI',
+SCORPION = Spec(key='scorpion', name='SCORPION', host='SEN', host_id=22, mk_dir='mk_moves', ai='SEN.AI', swap=True,
                 win=(0xCB84, b'   SENATOR\0', b'  SCORPION\0'), sheet_base=0x85,
                 aliases={}, exact=True, strip=True, blood=True, alt='p2',
                 extra=__import__('mkinputs').scf_pins())   # his fatality's in-between poses (mkinputs.FATALITY_BLADE)
@@ -204,7 +204,7 @@ _check_mk_tables()
 SWAP_ART = {}                            # fighter key -> scorpion_full.build report["swap"] (scorpion_slot)
 
 
-def swap_place(ec, sw):
+def swap_place(ec, sw, tail=None):
     """His fatality's poses (scorpion_full SWAP): the fight-only set's banks after his .PL's tail (4 zero bytes
     before them: a read starting there stops EC's chunk walk at once), their bank table entries pointed there;
     the fatality's set a file of its own, <host>SW.PAK (the same 4 bytes, then the same banks' places), read
@@ -215,7 +215,7 @@ def swap_place(ec, sw):
     import mkinputs
     from disc import ec_file_ids
     pl = bytearray(ec.read_file(host('PL')))
-    tail = mkinputs.GEN_TAIL['off']
+    tail = mkinputs.GEN_TAIL['off'] if tail is None else tail     # (Scorpion's: SCO_TAIL)
     at = pl.find(mkinputs.SWAP_TAG, tail)
     assert tail and at > 0 and pl.find(mkinputs.SWAP_TAG, at + 1) < 0, 'sw_load: its parameters not found once'
     r0 = ((len(pl) + 7) & ~7) + 4                # (the read's destination a multiple of 8: the CD's DMA
@@ -1322,6 +1322,7 @@ def scorpion_inputs(ec, sources):
     pl = ec.read_file(host('PL'))
     end = pl_chain_end(pl)
     mkinputs.SCO_TAIL['off'] = (end + 4 + 1) & ~1
+    mkinputs.SWAP['on'] = bool(SWAP_ART.get(SPEC.key))   # (his fatality's poses read at its start: f_load)
     plyr, bla, extra = mkinputs.build(ec.read_file('PLYR.CO'), mkinputs.spear_script(ec.read_file(host('CO'))),
                                       0x6000 + at)
     put_sub(ec, sub + bytes(at - len(sub)) + extra)
@@ -1331,6 +1332,9 @@ def scorpion_inputs(ec, sources):
     assert off + len(tail) <= MAX_PL, f'{host("PL")} + its tail over {MAX_PL} by {off + len(tail) - MAX_PL}'
     ec.replace_file(host('PL'), pl[:end + 4] + bytes(off - end - 4) + tail)
     print(f'        {len(tail)} bytes of his MK scripts after {host("PL")}\'s chunk chain (+${off:X})')
+    if mkinputs.SWAP['on']:
+        swap_place(ec, SWAP_ART[SPEC.key], off)
+        mkinputs.SWAP['on'] = False
     for piece in (mkinputs.GEN_LOW, mkinputs.GEN_KD, mkinputs.GEN_ROOM):
         if piece.get('data'):
             print(f'        {len(piece["data"])} bytes in his module\'s room at ${piece["off"]:X}')

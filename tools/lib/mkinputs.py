@@ -1987,6 +1987,43 @@ def emit_music(a):
     a.l(0)                               # Kano's heart rip: 13 then 10 with its sounds
 
 
+SCF_LOAD_WAIT = 6               # frames f_load sleeps before its read (gk_load's load_wait: his stance's unpack)
+
+
+def emit_scf_music(a):
+    """MK's fatality music, with MK's flame and a man's or a woman's scream mixed in where the fire hits
+    (a3 = the victim)."""
+    a.pcrel(0x41FA, 'f_time_m')          # lea f_time_m(pc),a0 a man's scream ...
+    a.w(0x302B, 0x004C)                  # move.w $4C(a3),d0
+    for fid in FEMALE:
+        a.w(0x0C40, fid)                 # cmpi.w #id,d0
+        a.bcc(0x66, f'f_w{fid}')
+        a.pcrel(0x41FA, 'f_time_f')      # ... or a woman's
+        a.label(f'f_w{fid}')
+    a.bccw(0x61, 'f_music')
+
+
+def emit_scf_load(a):
+    """f_load: Scorpion's move task as his fatality starts (SWAP; a5 = him): his fatality's poses read over
+    his fight-only ones (sw_load, in his .PL's tail), then the music, then the timeline goes (24(vars) = 1)."""
+    r = swap_load_code()                 # (position-free: in his .PL's tail - his block is full)
+    tail = bytearray(SCO_TAIL['data'])
+    tail += bytes(len(tail) % 2)
+    at = len(tail)
+    SCO_TAIL['data'] = bytes(tail + r)
+    a.label('f_load')
+    a.w(0x7000 | SCF_LOAD_WAIT)          # moveq #wait,d0
+    a.jsrw(0x68D6)                       # sleep
+    a.w(0x224D)                          # movea.l a5,a1
+    a.bccw(0x61, 'sco_tail')             # bsr sco_tail        a0 = his tail
+    a.w(0x4EA8, at)                      # jsr sw_load(a0)
+    a.w(0x266D, 0x008C)                  # movea.l $8C(a5),a3  the victim
+    emit_scf_music(a)
+    a.pcrel(0x41FA, 'vars')              # lea vars(pc),a0
+    a.w(0x317C, 0x0001, 0x0018)          # move.w #1,24(a0)    the timeline goes
+    a.bccw(0x60, 'park')
+
+
 def r_fatal(a):
     """MK fatality. Called from r_drag for each fighter (a1, d1 = player x4,
     a2 = vars); returns d0 != 0 if this fighter is taken over by it.
@@ -2103,7 +2140,8 @@ def r_fatal(a):
     a.bccw(0x66, 'f_out0')
     a.w(0x42AA, 0x0034)                  # clr.l 52(a2)
     # start
-    a.w(0x357C, 0x0001, 0x0018)          # move.w #1,24(a2)
+    # (2: his fatality's poses being read - SWAP: f_load makes it 1, and the timeline goes)
+    a.w(0x357C, 2 if SWAP['on'] else 1, 0x0018)   # move.w #1,24(a2)
     a.w(0x426A, 0x001A)                  # clr.w 26(a2)
     a.w(0x426A, 0x001C)                  # clr.w 28(a2)
     a.w(0x2549, 0x001E)                  # move.l a1,30(a2)
@@ -2115,8 +2153,10 @@ def r_fatal(a):
     a.pcrel(0x41FA, 'f_hold')            # lea f_hold(pc),a0
     a.w(0x5888)                          # addq.l #4,a0        ($AE points at a step's frame word)
     a.w(0x2348, 0x00AE)                  # move.l a0,$AE(a1)
-    a.pcrel(0x49FA, 'park')              # lea park(pc),a4
+    if SWAP['on']:                       # (his stance at once, while his poses are read: f_hold's step waits
+        a.w(0x337C, fr(0x4000), 0x001A)  #  for his last step's ticks - his Block pose held ~0.7 s)
     for obj in (0x2069, 0x206B):         # movea.l $88(a1|a3),a0
+        a.pcrel(0x49FA, 'f_load' if obj == 0x2069 and SWAP['on'] else 'park')   # lea park|f_load(pc),a4
         a.w(obj, 0x0088)
         a.w(0x2050)                      # movea.l (a0),a0     move task
         a.w(0x214C, 0x0004)              # move.l a4,4(a0)
@@ -2139,15 +2179,8 @@ def r_fatal(a):
     a.w(0x426B, 0x015E)                  # clr.w $15E(a3)      EC's daze loop ended (as the generic
                                          #  fatality: else EC's stepper puts her script back to her daze)
     a.bccw(0x61, 'f_dark')               # bsr.w f_dark        MK: the stage goes dark
-    # the music again, now with MK's flame and scream mixed in where the fire hits
-    a.pcrel(0x41FA, 'f_time_m')          # lea f_time_m(pc),a0 a man's scream ...
-    a.w(0x302B, 0x004C)                  # move.w $4C(a3),d0
-    for fid in FEMALE:
-        a.w(0x0C40, fid)                 # cmpi.w #id,d0
-        a.bcc(0x66, f'f_w{fid}')
-        a.pcrel(0x41FA, 'f_time_f')      # ... or a woman's
-        a.label(f'f_w{fid}')
-    a.bccw(0x61, 'f_music')
+    if not SWAP['on']:                   # (SWAP: f_load starts it, after the read - a CD read stops CD audio)
+        emit_scf_music(a)
     a.w(0x7001)                          # moveq #1,d0
     a.bcc(0x60, 'f_out')
     a.label('f_out0')
@@ -2187,10 +2220,13 @@ def r_fatal(a):
     a.w(0x3D7C, 0xFFFF, 0x982C)          # move.w #$FFFF,-$67D4(a6)  palette changed
     a.w(0x4E75)
     emit_music(a)
-    # two animation-script steps that hold the fatality's first frame ~9 min
+    # two animation-script steps that hold the fatality's first frame ~9 min (SWAP: his stance, 40:00,
+    # while the rest are read - its own first frame is one of theirs)
     a.label('f_hold')
     for _ in range(2):
-        a.w(0x0000, 0x0000, fr(FATALITY_BLADE[0][1]), 0x7FFF, 0x0000, 0x0000)
+        a.w(0x0000, 0x0000, fr(0x4000 if SWAP['on'] else FATALITY_BLADE[0][1]), 0x7FFF, 0x0000, 0x0000)
+    if SWAP['on']:
+        emit_scf_load(a)
     # a parked task: do nothing, every frame
     a.label('park')
     a.w(0x7001)                          # moveq #1,d0
@@ -2207,6 +2243,13 @@ def r_fatal(a):
     a.w(0x4268, 0x00BE)                  # clr.w $BE(a0)
     a.w(0x08A8, 0x0000, 0x0101)          # bclr #0,$101(a0)
     a.label('f_nrq')
+    # his attack's hit disarmed ($F7 bit 1: armed till it lands), every call: an input on an attack's
+    # frames (a mirror match, player 2) left it armed - armed again after the start - and his leaning
+    # frame's box (41:57) hit her: a KO, no fatality
+    a.w(0x08A9, 0x0001, 0x00F7)          # bclr #1,$F7(a1)
+    if SWAP['on']:                       # (his poses still being read: f_load - his stance held)
+        a.w(0x0C6A, 0x0001, 0x0018)      # cmpi.w #1,24(a2)
+        a.bccw(0x66, 'f_ret')            # bne.w f_ret
     if SCO_TAIL['off'] is not None:      # (in his .PL's tail: ext_block - his block is full)
         a.w(0x2F08)                      # move.l a0,-(sp)
         a.bccw(0x61, 'sco_tail')         # bsr sco_tail        a0 = the tail
@@ -3336,8 +3379,9 @@ JUMP_POSES_CAP = {'mk_moves_raiden': 5}   # (Raiden, CHW.PL: 3.6 KB of room sinc
 KD_FLOOR_N = {}                 # floor poses by (fighter, action), where fewer than kd_plan's share. (Kano had just
                               # his lying 23 - his .PL had no room - till each MK pose was stored once: now lying,
                               # legs up, standing, as the others)
-KD_POSES_CAP = {'mk_moves_raiden': 8, 'mk_moves': 4}     # (Raiden: his knockdown 8 (JUMP_POSES_CAP); all of the roll's, the
-                              #  knockdown's and the kick reaction hit_high's poses were 5 KB over)
+KD_POSES_CAP = {'mk_moves_raiden': 8}     # (Raiden: his knockdown 8 (JUMP_POSES_CAP); all of the roll's, the
+                              #  knockdown's and the kick reaction hit_high's poses were 5 KB over. Scorpion's 4 till
+                              #  his fatality's poses were read from the disc, 2026-12: SENSW.PAK)
 JUMP_MAX_POSES = 10            # roll poses a fighter's jump may take (free slots and .PL room)
 JUMP_IN_TAIL = (20, 18)        # fighters whose roll tables go in their .PL's tail (Sub-Zero, Johnny: block room)
 JUMP_TAIL = {}                 # 'off': the tables' offset in the tail being built (generic_block)
@@ -3470,7 +3514,8 @@ def jump_up_plan(mk_dir):
 KD_FIGHTERS = (KANO_ID, JOHNNY_ID, LIUKANG_ID, 26, 20, SONYA_ID, 22, RAIDEN_ID)   # MK's knockdown driven
 KD_LOW = KD_FIGHTERS                # their drives (and tables) in the first victory room (VROOM, low_kd)
 KD_AIR_POSES, KD_FLOOR_POSES = 8, 5   # slots it may take
-KD_KNOCKDOWN_POSES = {None: (2, 3),  # the knockdown's (air, floor) by fighter (None: the rest; Scorpion's .PL is full).
+KD_KNOCKDOWN_POSES = {None: (2, 3),  # the knockdown's (air, floor) by fighter (None: the rest).
+    'mk_moves': (12, 6),             # (Scorpion: room since his fatality's poses are read from the disc)
     'mk_moves_liukang': (12, 6), 'mk_moves_subzero': (12, 6), 'mk_moves_johnny': (12, 6),   # (MK's tumble: 17-23
     'mk_moves_kano': (12, 6), 'mk_moves_raiden': (5, 3), 'mk_moves_sonya': (6, 4)}   # in the air, 6-10 on the floor;
                               # most of the art is the sweep's fall's already. Raiden: KD_POSES_CAP; Sonya: more took

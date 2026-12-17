@@ -419,6 +419,16 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   slots the old teleport's poses had held (41:40-45) and the teleport punch's (41:30-34): Raiden's
   .PL ended ~1 KB smaller. Still a frame off: the first frame of the roll shows the ball where he
   flew (its place a tick later). Check: torpedocheck.py (either side, mirror).
+- **Scorpion's knockdown and sweep falls in MK's poses** (2026-12-16): his knockdown showed 4 of MK's
+  ~30 poses and his fall when swept 4 of ~27 (KD_POSES_CAP: his .PL had 1.4 KB left). Now his
+  fatality's poses are read from the disc as it starts (SENSW.PAK, as Sonya's, Raiden's, Johnny's and
+  Liu Kang's: 27 poses over 32 fight-only ones), and his knockdown takes 18 poses, his sweep's fall 13
+  (MK's flight, the head-first drop, lying flat, legs up, kneeling, standing); SEN.PL 17 KB left. The
+  read takes ~0.6 s (the seek is most of it): he stands in his stance through it (f_load, his move
+  task), then the music and the timeline start together, as before. His fatality also keeps
+  disarmed a hit his last press left armed ($F7 bit 1): in a mirror match won by player 2 his leaning
+  frame (41:57) landed it on the dazed loser, a KO instead of the fatality. Check: mkfatalitycheck
+  (his fatality and the next fight's poses, SWAP), frames of both falls looked at enlarged.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14
@@ -426,7 +436,7 @@ Still open from these reports:
   EC's burnt remains; no longer pale, 2026-11-22). As player 2, and on Sub-Zero, the test's grab never
   takes - but it never takes on Shadow (an EC loser) either, at any distance from 20 to 140 px: the
   test's setup, not the MK fighters. Switching it on (mkinputs.VENDETTA_WINNERS + 23) is a maintainer's decision.
-- Kano's getting-up (his lying pose only) and Scorpion's knockdown (4 poses): .PL room.
+- Kano's getting-up (his lying pose only): .PL room.
 - Trident's vines Overkill on an MK fighter is unverified (the lie-flat fix covers its frames).
 
 ## Earlier results of this method (2026-11-19, for reference)
