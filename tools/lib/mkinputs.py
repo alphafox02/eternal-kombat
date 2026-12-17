@@ -5451,7 +5451,9 @@ CAP_FATALS = {
                   map=((2, 10), (9, 8), (12, 10), (14, 13), (18, 17), (21, 21), (48, 10), (53, 52),
                        (57, 56), (999, 65)),
                   hit=247, hit_in_music=2.62, gap=25, taps=(FWD, FWD, BACK, BACK), head=False, burn=True,
-                  kiss=(21, 17, 52)),   # (13 at 1.50 s; kiss: off MK's screen after 21, back in 52: kiss_path)
+                  kiss=(21, 17, 52),
+                  hold=0x4000),   # her stance until the wind-up, as MK's (its pose 0 is her idle pose 0, 40:00;
+                                  #  before: her kiss pose, 10, held ~2 s, then the wind-up and the kiss again)   # (13 at 1.50 s; kiss: off MK's screen after 21, back in 52: kiss_path)
     # Kano: B, B + LP (MK CD) - his hand into the chest, the heart held up beating; the loser
     # staggers, then falls back (as Liu Kang's: her own frame, the air pose, on her back)
     # (the heart held up beats on as MK's - poses 8-12, 8 frames each, from 273 to past the capture's
@@ -5491,11 +5493,14 @@ CAP_MORE = {
               # (before: 17 straight to 54)
     'liukang': tuple(range(1, 122)),            # the cartwheel, the uppercut, his turn, the bow (MK's camera
               # pans after her: CAP_PAN; the same picture moved is stored once)
-    'sonya': (1, 3, 5, 7, 9) + tuple(range(58, 65)),   # the wind-up to the kiss (every other: room), and her
-              # flip to the victory pose (before: none of it, 57 straight to 65)
+    'sonya': tuple(range(1, 10)) + tuple(range(58, 65)),   # the wind-up to the kiss (each of MK's, 4 frames
+              # apiece: every other until the fatality's poses came off her fight art), and her flip to the
+              # victory pose (before: none of it, 57 straight to 65). (MK's 11-57 are her pose 10 with the kiss
+              # moved: the kiss is an object here, kiss_path)
     'kano': (1, 4, 6),                          # his wind-up and the reach (8 / 10: the heart, an object)
-    'raiden': (2, 4, 7, 14),                    # his hat off, his turn, the bolt building, the hat back on
-              # (the poses between: room)
+    'raiden': (1, 2, 3, 4, 7, 14, 16),          # his turn, his hat coming off, the bolt building, the hat back
+              # on, his arms opening (1, 3, 16 once room: his fatality's poses read from the disc; 6, 9, 13 are 5
+              # within ~150 px; 11 and 18-35 differ in the lightning: fxl, an object)
 }
 # MK's camera pans after a fighter (its floor's scroll at line 200, frame: value) in Liu Kang's fatality,
 # the one that pans: it follows the loser he sends flying. EC's floor doesn't move, so from the hit on
@@ -5546,6 +5551,8 @@ def more_slots(key):
         mk_dir, n = 'mk_moves_subzero', len(szf_kept()) - 8
     elif key in CAP_FATALS:
         mk_dir, n = CAP_FATALS[key]['dir'], len(cap_kept(key)) - 8
+        if key == 'sonya':
+            n += burn_n_more()                # (the burning victim's skeleton poses past BURN_BONES')
     else:
         return []
     first = BLADE_43_FRAMES + EXTRA_FRAMES_OF.get(mk_dir, EXTRA_FRAMES)
@@ -5563,6 +5570,8 @@ def cap_slot(key):
     kept, slots, near = cap_kept(key), cap_slots(key), cap_near(F)
 
     def slot(k):
+        if k == 0 and 'hold' in F:                  # (MK's stance before the fatality: CAP_FATALS 'hold')
+            return F['hold']
         if k in kept:
             return slots[kept.index(k)]
         held = next((j for j in (k - 1, k - 2) if j in kept), None)     # (after one of the 8: as before)
@@ -5667,12 +5676,30 @@ def cap_fly(key):
 
 
 BURN_FIRE = [0x415A, 0x415B, 0x415C, 0x415D]                 # mkburn.FIRE's frames in her art
-BURN_BONES = [0x4140, 0x4141, 0x4142, 0x4143, 0x4144, 0x4145]  # mkburn.BONES'
+BURN_BONES = [0x4140, 0x4141, 0x4142, 0x4143, 0x4144, 0x4145]  # mkburn.BONES' first six; the rest on sheet $43
+                                                             # after her fatality's (more_slots)
+
+
+def burn_n_more():
+    """mkburn.BONES past BURN_BONES' six: frames of their own on sheet $43 (more_slots('sonya')'s end)."""
+    import mkburn
+    return max(0, len(mkburn.BONES) - len(BURN_BONES))
+
+
+def burn_bones():
+    """mkburn.BONES' frames in her art (Blade numbering)."""
+    import mkburn
+    more = more_slots('sonya')
+    return (BURN_BONES + more[len(more) - burn_n_more():])[:len(mkburn.BONES)]
+
+
+def burn_slots():
+    import mkburn
+    return BURN_FIRE[:len(mkburn.FIRE)] + burn_bones()
 
 
 def burn_pins():
-    import mkburn
-    slots = BURN_FIRE[:len(mkburn.FIRE)] + BURN_BONES
+    slots = burn_slots()
     return [('fatality_burn', [f'{f >> 8:02x}:{f & 0xFF:02x}={k}' for k, f in enumerate(slots)])]
 
 
@@ -5684,7 +5711,7 @@ def _burn_table(key):
     near, slot = cap_near(F), cap_slot(key)
     pause = round(((SZF_MUSIC_LAG + F['hit_in_music']) * 60 - (F['hit'] - F['frm'])) / 2)
     caps = mkburn.FIRE + mkburn.BONES
-    slots = BURN_FIRE[:len(mkburn.FIRE)] + BURN_BONES
+    slots = burn_slots()
     kiss = kiss_path(key) if F.get('kiss') else {}
     rows = [(max(pause, 1), 0, 0, 0)]
     for t in range(F['frm'], F['to'], F['step']):
@@ -5799,7 +5826,8 @@ FATALS = {
     SONYA_ID: dict(taps=CAP_FATALS['sonya']['taps'], gap=CAP_FATALS['sonya']['gap'],
                    table=lambda: cap_table('sonya'), hoff=lambda: cap_hoff('sonya'), music='f_time_sn',
                    head_base=lambda: _head_base('sonya'), heads=False, burn=True, bleed=False, button_bit=8,   # (MK's Block: EC Z)
-                   fxl=lambda: fxl_cached('sonya'), kiss=lambda: kiss_path('sonya')),   # her kiss over his head: an object
+                   fxl=lambda: fxl_cached('sonya'), kiss=lambda: kiss_path('sonya'),   # her kiss over his head: an object
+                   hold=CAP_FATALS['sonya']['hold']),
     KANO_ID: dict(taps=CAP_FATALS['kano']['taps'], gap=CAP_FATALS['kano']['gap'],
                   table=lambda: cap_table('kano'), hoff=lambda: cap_hoff('kano'), music='f_time_kn',
                   head_base=lambda: 0, heads=False, move=True, bleed=False),
@@ -6234,8 +6262,8 @@ def emit_gfatal(a):
     a.jsrw(0x68D6)
     a.bcc(0x60, 'gk_park')
     a.label('gk_hold')
-    for _ in range(3):                   # (two stepper tasks may each take a step)
-        a.w(0x0000, 0x0000, fr(SZF_HIS_SLOTS[0]), 0x7FFF, 0x0000, 0x0000)
+    for _ in range(3):                   # (two stepper tasks may each take a step; his pose until the
+        a.w(0x0000, 0x0000, fr(F.get('hold', SZF_HIS_SLOTS[0])), 0x7FFF, 0x0000, 0x0000)   # table's: 'hold')
     a.label('gk_seq')
     for t in F['taps']:
         a.w(t)

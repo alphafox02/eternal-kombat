@@ -20,7 +20,7 @@ from inputs import ROOT
 D = os.path.join(ROOT, 'extracted', 'mk_moves_sonya')
 FIRE = [10, 11, 12]                     # victim capture poses: the flames, burning black (7, 8: her body
                                         #  shows: hers kept; 9 is 128 tiles - player 1 can't show it: a hang)
-BONES = [13, 14, 16, 18, 20, 21]        # the skeleton: standing, then collapsing
+BONES = list(range(13, 22))             # the skeleton: standing, then collapsing (each of MK's)
 FIRE_RAMP = [7, 8, 9, 10, 11, 15]       # her MK palette: dark brown-red ... light skin, white
 BONE_RAMP = [12, 13, 14, 15]            # black, grey, light grey, white
 

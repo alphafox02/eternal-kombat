@@ -150,7 +150,7 @@ def main():
         import mkinputs, patches
         shift = (patches.SONYA.sheet_base - 0x40) << 8
         fire = {f + shift for f in mkinputs.BURN_FIRE[:3]}
-        bones = {f + shift for f in mkinputs.BURN_BONES}
+        bones = {f + shift for f in mkinputs.burn_bones()}
     heart_frames = 0
     if a.who == 'kano':                  # the heart held up beating, as MK's ~4 s (mkinputs.CAP_FATALS: its
         import mkinputs, patches         #  poses 9, 11, 12 - pinned to his fatality slots 5-7)
