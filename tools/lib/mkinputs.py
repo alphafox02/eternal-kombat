@@ -3389,9 +3389,10 @@ def emit_flykick_stop(a):
 
 
 JUMP_POSES_CAP = {'mk_moves_raiden': 5}   # (Raiden, CHW.PL: 3.6 KB of room since sheet $45 went - his roll 5 poses,
-KD_FLOOR_N = {}                 # floor poses by (fighter, action), where fewer than kd_plan's share. (Kano had just
-                              # his lying 23 - his .PL had no room - till each MK pose was stored once: now lying,
-                              # legs up, standing, as the others)
+KD_FLOOR_N = {('mk_moves_johnny', 'swept'): 8}   # floor poses by (fighter, action), where not kd_plan's share. (Kano
+                              # had just his lying 23 - his .PL had no room - till each MK pose was stored once: now lying,
+                              # legs up, standing, as the others. Johnny's sweep's fall: MK's has 5 poses in the air and
+                              # 18 on the floor - the air's share is 8: the floor takes the 3 left, 13 in all, was 10)
 KD_POSES_CAP = {'mk_moves_raiden': 13}    # (Raiden: his knockdown 13 (8 till 2026-12-17) (JUMP_POSES_CAP); all of the roll's, the
                               #  knockdown's and the kick reaction hit_high's poses were 5 KB over. Scorpion's 4 till
                               #  his fatality's poses were read from the disc, 2026-12: SENSW.PAK)

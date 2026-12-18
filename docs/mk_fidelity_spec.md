@@ -451,6 +451,11 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   has 8 more frame slots: her sweep's fall kept its 11); Raiden's 8 of 25 -> 13 and his sweep's fall
   8 -> 10 (6 more slots; CHW.PL 1.5 KB left). Raiden gets up as a white silhouette before his colours
   come back: MK CD's own (checked on the MK disc, frame by frame), not a capture fault.
+- **Johnny's sweep's fall** (2026-12-17): 10 poses -> 13. His knockdown already took 18; the fall's
+  limit was its split, not slots: MK's has 5 poses in the air and 18 on the floor, and kd_plan gave the
+  air 8 and the floor 5 - 3 slots unused. KD_FLOOR_N gives his floor the 8 (MON.PL 5.5 KB left). On
+  screen (Scorpion's sweep, frame by frame): his flight, the landing, lying flat, rolling back over his
+  head and up - MK's 23-30 are him standing already, so nothing of MK's is cut by EC's getting up.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14
