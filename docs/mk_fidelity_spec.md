@@ -456,6 +456,12 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   air 8 and the floor 5 - 3 slots unused. KD_FLOOR_N gives his floor the 8 (MON.PL 5.5 KB left). On
   screen (Scorpion's sweep, frame by frame): his flight, the landing, lying flat, rolling back over his
   head and up - MK's 23-30 are him standing already, so nothing of MK's is cut by EC's getting up.
+- **Kano's fatality poses read from the disc** (2026-12-17; SNASW.PAK, 15.9 KB, as the others'): SNA.PL
+  18.3 KB left (was ~4). (His knife needs none of it: MK's 39 poses are ~10 bodies - 0-6 his stance, 18-44
+  one follow-through with the knife flying, an object here - and its 20 slots show all of 9-17.) As Liu Kang's: his stance
+  while it reads ('hold'; MK's pose 0 isn't his stance) and the read after 6 frames ('load_wait'). Checked:
+  as P1 (and the next fight), P2, on Blast, the mirror match, the flip's mode 3 (and the next fight on the
+  Courtyard), the input 24-30 frames after the daze; the video frame by frame: no half-drawn frame.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14

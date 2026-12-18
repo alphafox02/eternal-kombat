@@ -105,7 +105,7 @@ LIUKANG = Spec(key='liukang', name='LIU KANG', host='CHI', host_id=12, mk_dir='m
                      + [('flyingkick', __import__('mkinputs').flykick_plan('mk_moves_liukang')[1])],   # his flying kick
                # his black is there twice (6, 12): 6 joins 12; his grey 13 joins the dark grey 9
                colour_map={6: 12, 13: 9}, blood_moves={12: 6})
-KANO = Spec(key='kano', name='KANO', host='SNA', host_id=13, mk_dir='mk_moves_kano', ai='SNA.AI',
+KANO = Spec(key='kano', name='KANO', host='SNA', host_id=13, mk_dir='mk_moves_kano', ai='SNA.AI', swap=True,
             win=(0xCB20, b'   SLITHER\0', b'      KANO\0'), sheet_base=0xE5, src_ids=[0xE0, 0xE2, 0xFA, 0xFC, 0xFE, 0x100],
             aliases={'spear': 'knife', 'teleport_mk': 'cannonball', 'teleport': 'cannonball',
                      'fatality': 'cannonball',

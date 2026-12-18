@@ -5725,7 +5725,9 @@ CAP_FATALS = {
     # showed ~1 s, then vanished)
     'kano': dict(dir='mk_moves_kano', poses=[0, 2, 3, 5, 7, 9, 11, 12], frm=110, to=472, step=4,
                  map=((1, 0), (2, 2), (4, 3), (6, 5), (7, 7), (9, 9), (11, 11), (999, 12)),
-                 hit=227, hit_in_music=2.59, gap=36, taps=(BACK, BACK), head=False, fly=True),   # (13 at 1.19 s)
+                 hit=227, hit_in_music=2.59, gap=36, taps=(BACK, BACK), head=False, fly=True,   # (13 at 1.19 s)
+                 hold=0x4000,     # (his stance while his fatality's poses are read from the disc: pause_rows)
+                 load_wait=3),    # (as Liu Kang's: no read between a frame's two unpack slices)
     # (by what they show: wind-up (0), casting (5), the arc (8), the burst at her head (10),
     # his hat back on (15), arms out (17), arms up with the bolts flickering (21 / 31); the
     # nearest NUMBERS showed the burst again where he puts his hat back on)
