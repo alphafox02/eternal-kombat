@@ -505,10 +505,14 @@ CAST_POSES = {('mk_moves_liukang', 'fireball'): (4, 5, 6, 7, 8, 9, 10, 11, 12, 1
 # wind-up 40:60-42:2A a tick each, the release and the hold 42:2E, 42:2C-42:31, the yank 42:32-42:35 then
 # 40:5E/5F). Spread evenly over the capture (pick's default), the hold showed his leaning pull and the
 # wind-up his rope-throwing arm before the rope was out. 42:2B no longer shows (step 7 is the release).
-# Eight poses, as the spread had: his .PL (with its code tail) has no room for more.
-SPEAR_POSES = (4, 4, 4, 4, 5, 5, 6, 6,             # 40:60-63, 42:28-2B
+# 2026-12-17: the wind-up's three poses about evenly (MK: 3 frames each; 4 held 8 of its 14 frames here -
+# MK's 1-3 are his steps back during the input), the yank's lean back in MK's four steps (19, 21, 23, 25:
+# was 19 and 25), then upright (28: MK's 27-32 are one image once the rope is cut) - on 40:5E/5F, and on
+# 42:2B (no step shows it since the release moved to step 7) for the recovery's first steps: MK holds 32 ~24
+# frames before his stance (mkinputs.spear_recovery_hold). (Eight poses till then: his .PL had no room.)
+SPEAR_POSES = (4, 4, 4, 5, 5, 6, 6, 28,            # 40:60-63, 42:28-2B
                10, 16, 10, 16, 16, 16,             # 42:2C-31 (42:2E: the arm out as the rope flies)
-               28, 28, 19, 19, 25, 25)             # 40:5E/5F, 42:32-35
+               28, 28, 19, 21, 23, 25)             # 40:5E/5F, 42:32-35
 
 
 def spear_clipped(poses, anchors, cram):

@@ -1442,6 +1442,7 @@ def mk_code(ec, sources):
             assert co[o:o + 4].hex() == exp, hex(off)
             co[o:o + 4] = bytes.fromhex(new)
         mkinputs.spear_timeline(co)                         # MK's timeline (mk_fidelity_spec 6)
+        mkinputs.spear_recovery_hold(co)                    # MK's hold after the yank
     if SPEC.key in ('raiden', 'reptile'):
         # Move $31 uses our teleport script (Reptile's: his ice blast) but still runs Blade's
         # move task. Skip its original projectile spawn and resume at the normal recovery.

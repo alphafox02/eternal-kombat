@@ -314,6 +314,17 @@ already runs on (Shadow stands again 129 frames in). **Check:** `mkcompare.py sc
 should be confirmed at a hitting distance. **Cost:** the spear script's step durations
 (mkinputs.SPEAR_SCRIPT_EDITS / HOLD_LONGER) and the pull's drive (r_drag), and Reptile's copy.
 
+**Done 2026-12-17 (the poses):** MK's capture has 34 poses, but 1-3 are his steps back during the input,
+7-14 one body with the rope flying (the rope is an object here), 16-18 one body (the rope shakes), 27-32 one
+body, and 33-34 his stance: about 12 different bodies. Ours had 7 (4, 5, 6, 10, 16, 19, 25, 28 - 25 and 28 one
+tick each). Now (spearcmp.py ec 131 against mk 131, frame by frame): the wind-up 4, 5, 6 about evenly (pose 4
+held 6 frames, was 8 of 14); the yank leans back in MK's four steps (19, 21, 23, 25: SPEAR_FRAMES) and stands
+upright 12 frames in (MK 11); after it he holds the upright pose 32 (on 42:2B, free since the release moved to
+step 7: the recovery's first 7 steps, mkinputs.spear_recovery_hold) and is in his stance 112 frames from the
+press (MK 110; before: 86 - straight from the yank to the stance). His free moment is unchanged. A miss or a
+block shows his stance there, as before (emit_spear_miss rewrites those steps too and restores them). Reptile's
+spear the same (his copy of the script). Scorpion's SEN.PL 2 KB smaller (14.3 KB left).
+
 ## 7. The title says ETERNAL KOMBAT (done 2026-11-23)
 
 The title screen and the main menu (drawn over the same picture) said "ETERNAL CHAMPIONS / CHALLENGE FROM

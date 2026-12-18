@@ -634,9 +634,9 @@ def emit_spear_miss(a, p, bare=None):
     a.w(0x0C40, SPEAR_MOVE)              # cmpi.w #$34,d0
     a.bcc(0x66, p + 'o')                 # not throwing: restore
     a.w(0x4A12)                          # tst.b (a2)          decided this throw
-    a.bcc(0x66, p + 'x')
+    a.bccw(0x66, p + 'x')
     a.w(0x0C69, fr(0x4230), 0x001A)      # cmpi.w #42:30,$1A(a1)  (the rope's hold)
-    a.bcc(0x66, p + 'x')
+    a.bccw(0x66, p + 'x')
     a.w(0x2069, 0x008C)                  # movea.l $8C(a1),a0  his opponent
     a.w(0x3028, 0x00BE)                  # move.w $BE(a0),d0
     a.w(0x0240, 0x7FFF)                  # andi.w #$7FFF,d0
@@ -658,8 +658,13 @@ def emit_spear_miss(a, p, bare=None):
     a.w(0x42AB, 0x0008)                  # clr.l 8(a3)          (no slide)
     a.w(0x47EB, 0x000C)                  # lea 12(a3),a3
     a.dbra(2, p + 'm')
+    a.w(0x7400 | (SPEAR_HOLD_STEPS - 1))   # moveq #6,d2       the recovery's hold (next): his stance,
+    a.label(p + 'k')                     #  not the pull's end (spear_recovery_hold)
+    a.w(0x377C, fr(0x4000), 0x0004)      # move.w #40:00,4(a3)
+    a.w(0x47EB, 0x000C)                  # lea 12(a3),a3
+    a.dbra(2, p + 'k')
     a.w(0x337C, fr(bare), 0x001A)        # move.w #bare,$1A(a1)  (the hold showing now)
-    a.bcc(0x60, p + 'x')
+    a.bccw(0x60, p + 'x')
     a.label(p + 'h')
     a.w(0x14BC, 0x0001)                  # move.b #1,(a2)      a hit: as it is
     a.bcc(0x60, p + 'x')
@@ -676,6 +681,11 @@ def emit_spear_miss(a, p, bare=None):
     a.w(0x275A, 0x0008)                  # move.l (a2)+,8(a3)
     a.w(0x47EB, 0x000C)                  # lea 12(a3),a3
     a.dbra(2, p + 'r')
+    a.w(0x7400 | (SPEAR_HOLD_STEPS - 1))   # moveq #6,d2
+    a.label(p + 'q')
+    a.w(0x377C, fr(SPEAR_HOLD_FRAME), 0x0004)   # move.w #hold,4(a3)
+    a.w(0x47EB, 0x000C)                  # lea 12(a3),a3
+    a.dbra(2, p + 'q')
     a.label(p + 'x')
     a.w(0x4CDF, 0x0C04)                  # movem.l (sp)+,d2/a2-a3
     a.bccw(0x60, p + 'z')
@@ -8681,9 +8691,11 @@ SPEAR_TICKS = {8: 2, 9: 2, 10: 2, 11: 2,                 # after the release (st
 # MK's), then step 7 is the release (42:2E: the rope thrown, his throw held there while it flies) - it was the
 # tenth, the rope out ~14 frames after MK's. The yank's steps run the pull poses in MK's order (scorpion_full
 # SPEAR_POSES: leaning back, then upright) instead of 40:5E/5F's upright first.
+# (2026-12-17: MK's lean back by the frame - 19 4 frames, 21 2, 23 2, 25 4; MK's 3 2 3 3 - then upright from 12
+# frames in, as MK's 27 at 11; 40:5F stays the last: held till he's in, emit_spear_rope)
 SPEAR_FRAMES = {7: (0x422B, 0x422E),
-                17: (0x405E, 0x4232), 18: (0x405F, 0x4232), 19: (0x4232, 0x4233), 20: (0x4233, 0x4233),
-                21: (0x4234, 0x4234), 22: (0x4235, 0x4234), 23: (0x4234, 0x4235), 24: (0x4235, 0x4235),
+                17: (0x405E, 0x4232), 18: (0x405F, 0x4232), 19: (0x4232, 0x4233), 20: (0x4233, 0x4234),
+                21: (0x4234, 0x4235), 22: (0x4235, 0x4235), 23: (0x4234, 0x405E), 24: (0x4235, 0x405E),
                 25: (0x4232, 0x405E), 26: (0x4233, 0x405E), 27: (0x405E, 0x405F), 28: (0x405F, 0x405F)}
 SPEAR_STILL = range(4, 14)        # steps whose dx (Blade's lunge, 4 2 1 px a tick) is gone: MK's Scorpion stays put
 
@@ -8767,6 +8779,24 @@ def pj_tail_still(b, stance=True):
     b[PJ_TAIL_FRAME] = STANCE_CYCLE[len(PJ_RECOVERY) // STANCE_STEPS % 4]
 
 
+SPEAR_HOLD_FRAME = 0x422B         # the spear's recovery (PJ_RECOVERY: 11 steps, 22 frames): MK holds his upright
+                                  #  pull pose (32) ~24 frames before his stance - 42:2B has it (scorpion_full
+                                  #  SPEAR_POSES). A miss shows his stance there (emit_spear_miss), as before
+SPEAR_HOLD_STEPS = 7              # its first 7 (14 frames, after the yank's last frame held till he's in): his
+                                  #  stance ~110 frames from the press at 131 px, as MK's (all 11: 118)
+
+
+def spear_recovery_hold(b):
+    """The spear's recovery steps (after pj_tail_still and spear_timeline: his stance) on SPEAR_HOLD_FRAME.
+    In place, on a module (a copy of BLA.CO, any sheet numbering)."""
+    s7 = SPEAR_STEP0 - 0x21800 + 12 * 7          # (step 7 shows 42:2E: sheet $42's number in this module)
+    s0 = SPEAR_STEP0 - 0x21800                   # (step 0 shows 40:60: sheet $40's)
+    assert b[s7 + 1] == 0x2E and b[s0 + 1] == 0x60, (b[s7:s7 + 2].hex(), b[s0:s0 + 2].hex())
+    for o in PJ_RECOVERY[:SPEAR_HOLD_STEPS]:
+        assert b[o] == b[s0] and b[o + 1] in STANCE_CYCLE, hex(o)
+        b[o:o + 2] = bytes((b[s7], SPEAR_HOLD_FRAME & 0xFF))
+
+
 def recovery_still(co):
     """A generic MK fighter's module (a copy of Blade's): his projectile's
     recovery steps (40:64-40:6D) without Blade's forward drift, as Scorpion's
@@ -8814,6 +8844,7 @@ def spear_script(blaco):
     # script's end up instead froze fights). Its frames show MK's stance
     # (scorpion_map), so it reads as one jab and the recovery.
     pj_tail_still(b)                     # (after the spear he too walked on: 40:64-40:6D are MK's walk)
+    spear_recovery_hold(b)
     dizzy_hold(b)
     o = CLOSE_JAB_HIT2 - 0x21800
     assert b[o:o + 4] == bytes.fromhex('02060301') and int.from_bytes(b[o + 4:o + 6], 'big') in (0x4220, fr(0x4220)), b[o:o + 6].hex()
