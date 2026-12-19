@@ -160,7 +160,20 @@ def sequence(action, mk_dir='mk_moves', trim=''):
     last = max(i for i, s in enumerate(is_st) if not s)
     # the attack ends where the fighter is back to a pose seen on the way out
     seq = [tuple(r) for r in runs[first:last + 1]]
+    # and before stance poses at its end that differ from the idle capture's by a few pixels (Raiden's
+    # punches, kicks and roundhouse ran on through 17-19 frames of his stance: ours couldn't move for
+    # 40-48 frames, MK's Raiden from 19-25)
+    while len(seq) > 1 and max(_overlap(P[seq[-1][0]], q) for q in I) >= STANCE_OVERLAP:
+        seq.pop()
     return seq, P
+
+
+STANCE_OVERLAP = 0.97          # a pose this much the same as an idle pose (shared / either's pixels) is stance
+
+
+def _overlap(a, b):
+    a, b = a > 0, b > 0
+    return (a & b).sum() / max(1, (a | b).sum())
 
 
 def active_pose(P, seq, how='reach'):

@@ -462,6 +462,32 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   while it reads ('hold'; MK's pose 0 isn't his stance) and the read after 6 frames ('load_wait'). Checked:
   as P1 (and the next fight), P2, on Blast, the mirror match, the flip's mode 3 (and the next fight on the
   Courtyard), the input 24-30 frames after the daze; the video frame by frame: no half-drawn frame.
+- **Forward and back jumps as long in the air as MK's** (2026-12-18): measured both games the same way
+  (MK CD: player 1's x $7D758, y $7D75C; ours $4E / $52; frames more than 12 px off the floor): MK's
+  fighters 38 frames on every jump, ours 42-46 forward and back (straight up 39-43: left). Walking
+  matches (forward ~1.9 px a frame, back ~1.5, all seven). The heights match on the screen (Kano's
+  highest pixel 184 px over the standing opponent's feet in MK, 183 ours) though the y values don't:
+  MK's roll poses are drawn above its y. The roll now sets a stronger gravity (mkinputs.JUMP_FLIGHT_G
+  2.55) with the launch that keeps the height (jump_flight_vy): 37-40 frames; MK's roll fitted to 20
+  calls (JUMP_ROLL_CALLS). Distances (room behind him: the screen's edge stops a jump short in both
+  games): forward ~3 px a frame and back ~120 px in both. Not done: a jump needs Up held at EC's read
+  (every 4 frames: a 1-3 frame tap can miss, MK's never does); MK's shadow under a jumper. Check: jumpcheck.py
+  (35-41 frames); a forward jump's frames beside MK's looked at enlarged (Kano).
+- **Raiden's attacks free as soon as MK's** (2026-12-18): measured per fighter, both games (a whiff, then
+  forward held: the frame he walks 4 px, less a walk's own start): every fighter within ~2 frames of
+  MK on punches, kicks and the roundhouse but Raiden - 40-48 frames, MK's 19-25. His captures' punches,
+  kicks and roundhouse end in 17-19 frames of his stance, a few pixels off the idle capture's poses,
+  so mkscripts.sequence kept them as the move's; it now drops stance poses at a move's end by shape
+  (STANCE_OVERLAP, 97% of the pixels shared with an idle pose: only Raiden's five changed): 22-32.
+  Left: every uppercut frees ~4-7 frames after MK's (EC ends it crouched: standing up is the rest).
+  Reach (walked in, then each button): Scorpion's X 96 px, Y 90-96, A 114-120, B 108, C 114 against
+  Larcen and Sub-Zero alike; bodies touch at 50.
+- **Kano's getting-up** (checked 2026-12-18): an uppercut's fall then the floor shows 41:29, 41:27,
+  41:23, 40:56, 43:12-14 before his stance - the note "his lying pose only" was from before
+  KD_KNOCKDOWN_POSES gave him (12, 6).
+- **Trident's vines Overkill on MK fighters** (checked 2026-12-18): stageaudit --stages 18 for all
+  seven (no map sprites, no freeze, the Overkill plays); Johnny's every 8 frames looked at: uppercut
+  into the water, lying flat, the vines rise round him to the round's end.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14
@@ -469,8 +495,6 @@ Still open from these reports:
   EC's burnt remains; no longer pale, 2026-11-22). As player 2, and on Sub-Zero, the test's grab never
   takes - but it never takes on Shadow (an EC loser) either, at any distance from 20 to 140 px: the
   test's setup, not the MK fighters. Switching it on (mkinputs.VENDETTA_WINNERS + 23) is a maintainer's decision.
-- Kano's getting-up (his lying pose only): .PL room.
-- Trident's vines Overkill on an MK fighter is unverified (the lie-flat fix covers its frames).
 
 ## Earlier results of this method (2026-11-19, for reference)
 

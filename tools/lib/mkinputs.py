@@ -3411,6 +3411,19 @@ JUMP_VY_FWD = {22: 22.3, 19: 22.3, 18: 21.0, 20: 22.45, 12: 22.45, 13: 21.35, 17
 # lower: its gravity is lower. Ours took EC's gravity (2 px a tick per tick) at MK's height: Kano 33 frames.
 JUMP_UP_AIR = {22: 41, 19: 42, 18: 40, 20: 42, 12: 41, 13: 43, 17: 40, 26: 42}
 EC_GRAVITY = 2.0               # Blade's jump script header +12 ($CE once launched), px per tick per tick
+# MK's forward / back jumps (MK CD, every fighter: its y $7D75C, x $7D758, 2026-12-18): 38 frames more
+# than 12 px off the floor, forward ~2.95 px a frame, back ~2.2 (85 px). Ours at EC's gravity: 42-46
+# frames. The roll's start sets a stronger gravity and the launch that keeps the height (on the screen
+# as MK's: the highest pixel of the jump within ~2 px): 37-39 frames (3.1 gave 33-35). Forward ~3 px a
+# frame as MK's; back EC's 6.5 px a tick (PLYR $183AC: the header's 6 + 0.5) ~120 px, as MK's with room
+# behind him (MK's 85 measured first was his stop at the screen's edge).
+JUMP_FLIGHT_G = 2.55           # px per tick per tick in a forward / back jump's flight ($6A)
+JUMP_ROLL_CALLS = 20           # a forward / back jump's calls in the air (MK's roll fitted to them)
+
+
+def jump_flight_vy(fid):
+    """The launch the roll sets (px per tick): the height JUMP_VY_FWD gave at EC's gravity."""
+    return JUMP_VY_FWD[fid] * math.sqrt(JUMP_FLIGHT_G / EC_GRAVITY)
 
 
 def jump_up_launch(fid):
@@ -3495,8 +3508,8 @@ def jump_plan(mk_dir):
     slot = {}
     for k in keep:
         slot[k] = free.pop(0)
-    fit = lambda t: [t[min(len(t) - 1, round(i * len(t) / JUMP_CALLS))] for i in range(JUMP_CALLS)]
-    fwd = [slot[near(k)] for k in fit(tf)]           # (MK's airtime onto EC's: 22 calls)
+    fit = lambda t: [t[min(len(t) - 1, round(i * len(t) / JUMP_ROLL_CALLS))] for i in range(JUMP_ROLL_CALLS)]
+    fwd = [slot[near(k)] for k in fit(tf)]           # (MK's airtime onto ours: 20 calls)
     back, last = [], keep[0]
     for k in fit(tb):                                # the back capture's own pose numbers differ:
         q = crops.get(crop(pb[k]))                   # its poses by image (identical crops); one with
@@ -7906,8 +7919,8 @@ def emit_jump_drive(a, fwd, back, up, tail=None):
     a.bcc(0x6E, 'jr_go')                 # cmpi.w #takeoff,$CA(a5) / bgt: only at the takeoff (rising at the
                                          #  launch speed): a jump kick leaves move 8 and comes back - each return
                                          #  launched him again: a jump kick kept going up)
-    a.w(0x2B7C); a.l(-round(JUMP_VY_FWD[SCORPION_ID] * 0x10000) & 0xFFFFFFFF); a.w(0x00CA)   # MK's forward height
-    a.w(0x2B7C); a.l(round(EC_GRAVITY * 0x10000)); a.w(0x006A)   # EC's gravity in the flight ($6A: from the script's
+    a.w(0x2B7C); a.l(-round(jump_flight_vy(SCORPION_ID) * 0x10000) & 0xFFFFFFFF); a.w(0x00CA)   # MK's forward height
+    a.w(0x2B7C); a.l(round(JUMP_FLIGHT_G * 0x10000)); a.w(0x006A)   # MK's flight time ($6A: from the script's
                                          #  header via $CE at the launch - the straight-up jump's, MK's lower)
     a.label('jr_go')
     a.w(0x9268, 0x0002)                  # sub.w 2(a0),d1
