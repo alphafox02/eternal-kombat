@@ -417,6 +417,11 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   kick and floats back ~56 px in 25 frames, holds, and lands 38 frames after the contact. Now the dash
   header's speed is 15 px a tick, and at the contact (emit_flykick_stop) his velocity turns to 6 px a
   tick backwards and the kick is held 16 ticks more, then the landing. Check: flykickcheck.py (both sides).
+  **Corrected 2026-12-23** (played: blocked, he flew backwards in the kick and fell): MK's world x
+  ($7D758, frame by frame, blocked and on hit) shows him stopping dead at the contact - the ~56 px
+  was its camera following the victim knocked away. Ours really went back 6 px a tick, and blocked
+  nothing slowed it: ~90 px. Now his velocity goes to 0 at the contact (EC's own +7 at a jumping
+  victim too); the kick still held 16 ticks, then the landing. flykickcheck: a hit and blocked.
 - **Raiden's torpedo rolls back when it connects, as MK's** (2026-12-16): ours flew on ~44 frames
   past the hit at the floor's level and stood up out of the dive; MK's Raiden, on contact, rolls back
   through the air in a tucked spin (poses 11-17; 46 frames, ~130 px up, ~125 px back) and drops into
@@ -479,7 +484,10 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   kicks and roundhouse end in 17-19 frames of his stance, a few pixels off the idle capture's poses,
   so mkscripts.sequence kept them as the move's; it now drops stance poses at a move's end by shape
   (STANCE_OVERLAP, 97% of the pixels shared with an idle pose: only Raiden's five changed): 22-32.
-  Left: every uppercut frees ~4-7 frames after MK's (EC ends it crouched: standing up is the rest).
+  Every uppercut freed ~4-7 frames after MK's (Scorpion 30, MK 23 - not the standing up: ours stands
+  from a crouch in 2 frames, MK in 4-6): its steps' rounding and HIT_TICKS add ~3, EC's end of a move
+  ~4. Its last step (the held follow-through, MK's 12 frames) is 2 ticks shorter (mkscripts.TAIL_TRIM,
+  2026-12-19): 0-3 frames after MK's, looked at frame by frame (Scorpion on Sub-Zero: the launch as before).
   Reach (walked in, then each button): Scorpion's X 96 px, Y 90-96, A 114-120, B 108, C 114 against
   Larcen and Sub-Zero alike; bodies touch at 50.
 - **Kano's getting-up** (checked 2026-12-18): an uppercut's fall then the floor shows 41:29, 41:27,
@@ -488,6 +496,25 @@ Each with what MK does, and the check that holds it. Where there is no check yet
 - **Trident's vines Overkill on MK fighters** (checked 2026-12-18): stageaudit --stages 18 for all
   seven (no map sprites, no freeze, the Overkill plays); Johnny's every 8 frames looked at: uppercut
   into the water, lying flat, the vines rise round him to the round's end.
+- **Specials on MK's timing** (2026-12-19): measured from the button that completes each special, both
+  games (the victim's health, the projectile's sprites, and when Up held first changes his height, less
+  a jump's own start). The six projectiles (fireball, lightning, green bolt, ice blast, knife, rings)
+  left the hand 5-7 frames after MK's (25-28, MK 20-24) and the thrower was free 87-89 frames on (MK
+  52-61): Blade's cast ended in 12 steps (24 frames) of his stance. mkinputs.PJ_CAST: 2-3 wind-up steps
+  dropped (a pose shown twice, or one MK shows a frame), the move ending where MK's fighter is free -
+  by $C4 (emit_proj), not the header's count: EC finds a module's scripts each from the one before by
+  that count (a smaller one lost the dash and every script after it). Now out within ~1 of MK's, free
+  within 2. Flight speeds were already within ~1 px a frame (MK's lightning's front shoots ~130 px in 4
+  frames, then 6 px a frame as ours: not copied). EC's $122 keeps one projectile at a time, as MK.
+  Scorpion's teleport punch landed at 36 (MK 19 from far back): its crouch and leap a tick each
+  (MK's poses a frame each) and the flight out ends as he stops at the screen's edge (r_teleport: the tick counter of
+  his move task, +$26), as MK's comes back in once he's gone. After the hit both free ~32 frames on.
+  Johnny's shadow kick moved 12 frames on (MK 5), flew ~126 px (MK ~90) and was free at 61 (MK 49):
+  the timeline was MK's capture from the first tap (8 frames before the button) and ended in MK's
+  stance cycle - now the turn and knee a tick each, 5 px a frame, one stance pose. The rest within a
+  few frames or quicker: the slide, flying kick, cannonball, square wave, torpedo, Raiden's teleport.
+  Left: the spear frees ~18 frames after MK's (97; ours 115: MK lets him act during the held pull pose).
+  Check: specialtimecheck.py.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14

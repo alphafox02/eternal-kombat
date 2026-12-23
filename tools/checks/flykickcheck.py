@@ -9,8 +9,10 @@ first (slow to get going). From a 2-player duel, Liu Kang (player 1) against Sha
   - shows the kick (his dash's strike frame, xx:62) by HK + KICK frames;
   - flies on (x up 60+ px) at MK's speed (7.5 px a frame measured on MK CD: 6.5-8.5 here; was 2.5);
   - stops where it connects with her - no more than 12 px on after her health drops - and, as MK's,
-    floats back in the kick (MK: ~56 px, the kick held 38 frames from the contact; here 35-75 px and
-    30-46 frames), then lands, the move over within 70 frames of the hit.
+    hangs there in the kick (MK's world x: still, the kick held ~22 frames, then ~14 dropping; here
+    no more than 12 px back, held 30-46 frames), then lands, the move over within 70 frames of the hit.
+    (Till 2026-12-23 he floated back ~56 px: MK's screen, its camera following the victim; blocked,
+    ours slid ~90 px backwards in the kick.) Blocked too: Shadow holding away.
 Both sides: as player 2 he faces the other way (mkinputs.emit_flykick_stop's velocity is his own way round).
 
     flykickcheck.py [--disc CUE]     (run after play.py test has made the disc's build/states/menu.state)
@@ -28,8 +30,8 @@ MOVING, KICK = 6, 10                         # frames after HK (MK: 4-5 off the 
 INPUT = [('fwd', 4), ('', 3), ('fwd', 4), ('b', 4), ('', 90)]   # HK (EC's B) at frame 12
 
 
-def side(disc, tmp, port):
-    """-> problems, for Liu Kang as player port + 1 against Shadow."""
+def side(disc, tmp, port, block=False):
+    """-> problems, for Liu Kang as player port + 1 against Shadow (holding away - blocking - if block)."""
     me, her = (P1, P2) if port == 0 else (P2, P1)
     st = os.path.join(tmp, f'duel{port}.state')
     p = (LIU_KANG, SHADOW) if port == 0 else (SHADOW, LIU_KANG)
@@ -44,14 +46,17 @@ def side(disc, tmp, port):
     for held, n in INPUT:
         for _ in range(n):
             c.buttons[port] = {('right' if port == 0 else 'left') if held == 'fwd' else held} - {''}
+            c.buttons[1 - port] = {'right' if port == 0 else 'left'} if block else set()
             c.run(1)
             f += 1
             if hk is None and held == 'b':
                 hk = f
             r = c.prg_ram()
             log.append((f, W(r, me + 0xBE) & 0x7FFF, int.from_bytes(r[me + 0x1A:me + 0x1C], 'big'), way * W(r, me + 0x4E),
-                        W(r, her + 0x76)))
-    c.buttons[port] = set()
+                        W(r, her + 0x76), way * W(r, me + 0xC6)))
+    c.buttons[port] = c.buttons[1 - port] = set()
+    vx = {e[0]: e[5] for e in log}               # his velocity's px a tick, his way
+    log = [e[:5] for e in log]
     dash = [(f, fr, x) for f, mv, fr, x, _ in log if mv == DASH]
     bad = []
     if not dash:
@@ -60,7 +65,7 @@ def side(disc, tmp, port):
     moving = next((f for f, fr, x in dash if x - x0 >= 4), None)
     kick = next((f for f, fr, x in dash if fr & 0xFF == 0x62), None)
     far = max(x for f, fr, x in dash) - x0
-    print(f'player {port + 1}: HK at frame {hk}; the kick move from {dash[0][0]}, travelling from {moving}, '
+    print(f'player {port + 1}{" (Shadow blocking)" if block else ""}: HK at frame {hk}; the kick move from {dash[0][0]}, travelling from {moving}, '
           f'the kick shown from {kick}; {far} px')
     if moving is None or moving - hk > MOVING:
         bad.append(f'travelling {None if moving is None else moving - hk} frames after HK (MK: 4-5; at most {MOVING})')
@@ -69,14 +74,17 @@ def side(disc, tmp, port):
     if far < 60:
         bad.append(f'flew only {far} px')
     fly = [(f, x) for f, fr, x in dash if fr & 0xFF == 0x62]
-    hit = next((f for f, mv, fr, x, hp in log if hp < log[0][4]), None)
+    # the contact: her health drops (a hit), or (blocked) his flight's speed goes ($C6, px a tick, his way)
+    hit = next((f for f, mv, fr, x, hp in log if hp < log[0][4] or (fr & 0xFF == 0x62 and vx[f] < 15)), None)
     before = [(f, x) for f, x in fly if hit is None or f < hit]
+    if len(before) > 2 and (before[-1][0] - before[0][0]) % 2:
+        before = before[:-1]                         # (he moves every other frame: whole ticks only)
     speed = (before[-1][1] - before[0][1]) / (before[-1][0] - before[0][0]) if len(before) > 1 else 0
-    print(f'  flight {speed:.1f} px a frame; Shadow hit at frame {hit}')
+    print(f'  flight {speed:.1f} px a frame; it connects at frame {hit}')
     if not 6.5 <= speed <= 8.5:
         bad.append(f'flew {speed:.1f} px a frame (MK 7.5)')
     if hit is None:
-        return bad + ['the kick never hit Shadow']
+        return bad + ['the kick never reached Shadow']
     xh = next(x for f, mv, fr, x, _ in log if f == hit)
     on = max(x for f, mv, fr, x, _ in log if f >= hit) - xh
     held = [(f, x) for f, mv, fr, x, _ in log if f >= hit and mv == DASH and fr & 0xFF == 0x62]
@@ -86,8 +94,8 @@ def side(disc, tmp, port):
           f'the move over {None if end is None else end - hit} frames later')
     if on > 12:
         bad.append(f'flew {on} px on after the hit (MK stops there)')
-    if not 35 <= back <= 75 or not 30 <= len(held) <= 46:
-        bad.append(f'floated back {back} px in {len(held)} frames (MK: ~56 px, the kick held 38)')
+    if back > 12 or not 30 <= len(held) <= 46:
+        bad.append(f'went back {back} px in {len(held)} frames (MK: still, the kick held ~22 + ~14 dropping)')
     if end is None or end - hit > 70:
         bad.append(f'the move went on {None if end is None else end - hit} frames after the hit')
     return bad
@@ -100,7 +108,8 @@ def main():
     bad = []
     with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, 'build')) as tmp:
         for port in (0, 1):
-            bad += [f'player {port + 1}: {b}' for b in side(a.disc, tmp, port)]
+            for block in (False, True):
+                bad += [f'player {port + 1}{" blocked" if block else ""}: {b}' for b in side(a.disc, tmp, port, block)]
     print('flykickcheck:', 'FAIL ' + '; '.join(bad) if bad else 'ok')
     sys.exit(1 if bad else 0)
 

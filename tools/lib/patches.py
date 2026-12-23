@@ -1434,6 +1434,8 @@ def mk_code(ec, sources):
     import mkinputs
     mkinputs.RS_SOUNDS = dict(getattr(SPEC, 'voice', {})) if SPEC.key == 'reptile' else {}
     co = bytearray(mkinputs.recovery_still(ec.read_file(host('CO'))))   # his projectile's recovery: no drift
+    if SPEC.key in mkinputs.PJ_CAST:
+        mkinputs.pj_cast_end(co, SPEC.key)   # ... and on MK's timing: let go and free again as MK's
     if SPEC.key == 'reptile':
         add_rope(ec)                         # MK's spear: a rope of its own (before his tail is placed)
     if SPEC.key == 'reptile':                # his spear as Scorpion's (mkinputs.spear_script): only the

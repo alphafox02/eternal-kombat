@@ -1622,12 +1622,13 @@ CAMERA_X = 0x2B070            # PRG-RAM word: the screen's left edge in stage x 
 # 19 of 119 health (16%: 17 of EC's 104): the high punch's type
 TELE_HIT = 0x1101
 TELE_STEPS = [                # (frame, ticks of 2 frames, F6, $102)
-    (0x4116, 3, 0x0002, 0),   # 1 crouch
-    (0x4117, 1, 0x0002, 0),   # 2 spring
-    (0x4130, 2, 0x0002, 0),   # 3 tucked leap
+    (0x4116, 1, 0x0002, 0),   # 1 crouch                (MK: these four poses a frame or two each -
+    (0x4117, 1, 0x0002, 0),   # 2 spring                 his were 3 and 2 ticks: he hit 17 frames after
+    (0x4130, 1, 0x0002, 0),   # 3 tucked leap             MK's, measured 2026-12-19; tele_out ends the flight)
     (0x4131, 1, 0x0002, 0),   # 4 stretching out
     (0x4132, 8, 0x0002, 0),   # 5 flying out head first: EC stops him at the screen edge,
-                              #   the pose is drawn behind him, so he leaves the screen
+                              #   the pose is drawn behind him, so he leaves the screen; MK comes
+                              #   back in as he's gone: stopped there, the step ends (r_teleport)
     (0x4162, 5, 0x0402, TELE_HIT),   # 6 in at the far edge, punching (Blade's dash frame: if
                               #   someone is there, the contact is the hit and ends the move)
     (0x4134, 6, 0x0000, 0),   # 7 landed at the edge
@@ -1721,11 +1722,21 @@ def r_teleport(a):
     a.w(0x0640, TELE_EDGE)               # inset from the right
     a.label('tp_tt')
     a.w(0x0C42, T_FLY)                   # cmpi.w #fly,d2
-    a.bccw(0x66, 'tp_nf')
+    a.bcc(0x66, 'tp_nf')
+    a.w(0xB642)                          # cmp.w d2,d3         the flight's first call?
+    a.bcc(0x66, 'tp_f1')
+    a.w(0x3029, 0x004E)                  # move.w $4E(a1),d0
+    a.w(0xB06A, 0x004E)                  # cmp.w 78(a2),d0     not where the last call put him: EC holds
+    a.bcc(0x67, 'tp_f1')                 #                     him at the edge, he's gone (as MK's). (This
+    a.w(0x2669, 0x0088)                  # movea.l $88(a1),a3   runs each frame, EC's edge each tick.) The
+    a.w(0x2653)                          # movea.l (a3),a3      step's last tick: in now (his task's tick
+    a.w(0x377C, 0x0001, 0x0026)          # move.w #1,$26(a3)    counter, as emit_flykick_stop's; $F4 is a copy)
+    a.label('tp_f1')
     a.w(0x302A, 0x0046)                  # move.w 70(a2),d0
     a.w(0xC1FC, TELE_OUT)                # muls.w #out,d0
     a.w(0xD069, 0x004E)                  # add.w $4E(a1),d0
-    a.bccw(0x60, 'tp_setx')
+    a.w(0x3540, 0x004E)                  # move.w d0,78(a2)    (78: where he lands, from the punch)
+    a.bcc(0x60, 'tp_setx')
     a.label('tp_nf')
     a.w(0x0C42, T_PUNCH)                 # cmpi.w #punch,d2    punching in, landed:
     a.bccw(0x6D, 'tp_done')              # blt                 at the far edge (T)
@@ -3317,13 +3328,17 @@ def flykick_plan(mk_dir):
 # dash with one), then the kick held, the pull back and his stance. 41:30 -> 41:31 one tick each:
 # the overflow object (emit_johnny_shadow) shows pose 15's clipped shadows on 41:31. MK's poses
 # 9-14 and 16-21 are wider than a frame can unpack (TILE_CAP): not shown.
-SHADOW_STEPS = ((1, 2, 0x4116, 0x0002, False), (2, 3, 0x4117, 0x0002, False),
+# 2026-12-19, measured against MK CD from the button (MK's capture starts at the first tap, 8 frames
+# earlier: its poses 1-2 are mostly the input's): MK moves 5 frames after the button, flies ~90 px and is
+# free 49 frames on; here he moved at 12, flew ~126 px and was free at 61 (MK's 35, 36 are his stance
+# cycle). Now the turn and the knee a tick each, 5 px a frame, the stance's first pose only.
+SHADOW_STEPS = ((1, 1, 0x4116, 0x0002, False), (2, 1, 0x4117, 0x0002, False),
                 (5, 1, 0x4329, 0x0402, False), (7, 2, 0x4328, 0x0402, False),
                 (8, 1, 0x4130, 0x0402, False), (15, 1, 0x4131, 0x0402, False),
                 (22, 6, 0x4162, 0x0402, True), (26, 2, 0x4132, 0, False),
                 (29, 2, 0x4327, 0, False), (32, 1, 0x4326, 0, False), (34, 2, 0x4134, 0, False),
-                (35, 3, 0x4161, 0, False), (36, 3, 0x4135, 0, False))
-SHADOW_SPEED = 7              # px a frame flying (11 ticks: ~154 px; Blade's dash 10 for 8 ticks, ~160)
+                (35, 2, 0x4161, 0, False))
+SHADOW_SPEED = 5              # px a frame flying (11 ticks: ~90 px, as MK's; Blade's dash 10 for 8 ticks, ~160)
 
 
 def shadow_plan(mk_dir):
@@ -3348,18 +3363,21 @@ def shadow_plan(mk_dir):
     return bytes(hdr) + steps + term, pins
 
 
-FLYKICK_BACK = 6                       # px a tick: after it connects MK's kick floats back (measured on MK CD:
-                                       #  ~56 px in 25 frames, then still) ...
-FLYKICK_AFTER = 16                     # ticks: ... held in the air 38 frames from the contact, then the landing
+FLYKICK_AFTER = 16                     # ticks: after it connects MK's kick hangs where it hit, then lands
+# MK CD (2026-12-23, its world x $7D758 frame by frame, the kick blocked and on hit): at the contact
+# Liu Kang stops dead in the air, holds the kick ~22 frames, drops ~14 frames to the floor. The ~56 px
+# "floating back" of 2026-11 was the screen: MK's camera follows the victim knocked away. Ours
+# floated back 6 px a tick for real - blocked, nothing slowed it: ~90 px backwards in the kick.
 
 
 def emit_flykick_stop(a):
-    """(a1 = Liu Kang) MK's flying kick flies until it connects, then floats back: in his flight step
+    """(a1 = Liu Kang) MK's flying kick flies until it connects, then hangs there: in his flight step
     (the dash $35 showing 41:62), once its hit is spent ($F7 bit 1 cleared: hit or blocked) his
-    velocity turns to FLYKICK_BACK px a tick backwards ($C6, the travel the step's $0400 flag applies,
-    and $5E, this tick's: EC slows it to a stop) and the step is held FLYKICK_AFTER ticks more (his
-    task's tick counter, as the knockdown drive's), then the landing step. Once: then he's going
-    backwards. Without it he flew on at 7.5 px a frame, carrying the victim. Uses d0/a0."""
+    velocity goes to 0 ($C6, the travel the step's $0400 flag applies, and $5E, this tick's) and the
+    step is held FLYKICK_AFTER ticks more (his task's tick counter, as the knockdown drive's), then
+    the landing step. Once: then he's still (EC's own push at some hits - a jumping victim's +7, set
+    once at the hit - is stopped as well). Without it he flew on at 7.5 px a frame, carrying the
+    victim. Uses d0/a0."""
     a.w(0x3029, 0x00BE)                  # move.w $BE(a1),d0
     a.w(0x0240, 0x7FFF)                  # andi.w #$7FFF,d0
     a.w(0x0C40, DASH_MOVE)               # cmpi.w #$35,d0
@@ -3368,20 +3386,10 @@ def emit_flykick_stop(a):
     a.bcc(0x66, 'g_fkn')
     a.w(0x0829, 0x0001, 0x00F7)          # btst #1,$F7(a1)     its hit not yet spent
     a.bcc(0x66, 'g_fkn')
-    a.w(0x2029, 0x00C6)                  # move.l $C6(a1),d0   his velocity, on the screen (EC sets its own
-    a.w(0x0829, 0x0003, 0x0020)          # btst #3,$20(a1)      at some hits: a jumping victim's +7)
-    a.bcc(0x66, 'g_fkl')                 # facing left?
-    a.w(0x4A80)                          # tst.l d0             facing right: going left already
-    a.bcc(0x6B, 'g_fkn')
-    a.w(0x203C); a.l((-FLYKICK_BACK << 16) & 0xFFFFFFFF)   # move.l #-back,d0
-    a.bcc(0x60, 'g_fks')
-    a.label('g_fkl')
-    a.w(0x4A80)                          # tst.l d0             facing left: going right already
-    a.bcc(0x6E, 'g_fkn')
-    a.w(0x203C); a.l(FLYKICK_BACK << 16)   # move.l #back,d0
-    a.label('g_fks')
-    a.w(0x2340, 0x00C6)                  # move.l d0,$C6(a1)
-    a.w(0x2340, 0x005E)                  # move.l d0,$5E(a1)
+    a.w(0x4AA9, 0x00C6)                  # tst.l $C6(a1)       still already
+    a.bcc(0x67, 'g_fkn')
+    a.w(0x42A9, 0x00C6)                  # clr.l $C6(a1)
+    a.w(0x42A9, 0x005E)                  # clr.l $5E(a1)
     a.w(0x2069, 0x0088)                  # movea.l $88(a1),a0
     a.w(0x2050)                          # movea.l (a0),a0
     a.w(0x317C, FLYKICK_AFTER, 0x0026)   # move.w #ticks,$26(a0)
@@ -4580,6 +4588,8 @@ def emit_proj(a, key):
     a.w(0x4252)                          # clr.w (a2)
     a.bccw(0x60, 'pj_x')
     a.label('pj_in')
+    if key in PJ_CAST:                   # his cast's steps (pj_cast_end): ends with the throw, as MK's
+        a.w(0x337C, pj_cast_steps(key), 0x00C4)   # move.w #steps,$C4(a1)
     a.w(0x4A52)                          # tst.w (a2)
     a.bccw(0x66, 'pj_x')
     a.w(0x0C69, fr(ice_plan(MK_DIR_OF[REPTILE_ID])[2] if ice else PJ_RELEASE), 0x001A)  # cmpi.w #release,$1A(a1)
@@ -4650,8 +4660,12 @@ def emit_proj(a, key):
     a.w(0x206D, 0x0090)                  # movea.l $90(a5),a0
     a.w(0x42A8, 0x0122)                  # clr.l $122(a0)
     a.w(0x4E75)
-    a.label('pj_desc')
-    a.out += bytes(desc)
+    at = dead_put(bytes(desc)) if key == 'sonya' else None   # (her block is full: the description, read-only,
+    if at is not None:                   #  in a dead script body - in her victory room it pushed a bigger routine
+        a.labels['pj_desc'] = at - EXT_OFF   #  out to her block, as swept_by's did)
+    else:
+        a.label('pj_desc')
+        a.out += bytes(desc)
     a.label('pj_v')
     a.w(0); a.w(0); a.w(0); a.w(0)       # +0 fired this cast, +2 it hit, +4 runs left, +6 its step
     a.label('pj_x')
@@ -7337,7 +7351,7 @@ def r_generic(a, scripts, fwd, back, hit, throw, sounds={}, leg=None, kick=None)
     if SCORPION_ID == RAIDEN_ID:
         emit_torpedo(a)                  # his torpedo rolls back when it connects; his teleport (emit_rtele)
     if SCORPION_ID == LIUKANG_ID:
-        emit_flykick_stop(a)             # his flying kick floats back when it connects
+        emit_flykick_stop(a)             # his flying kick hangs where it connects
     emit_throwcall(a)                    # his throw's victim lands like MK's
     if SCORPION_ID == SONYA_ID:
         emit_leggrab_drive(a, leg)
@@ -8811,6 +8825,39 @@ def spear_recovery_hold(b):
     for o in PJ_RECOVERY[:SPEAR_HOLD_STEPS]:
         assert b[o] == b[s0] and b[o + 1] in STANCE_CYCLE, hex(o)
         b[o:o + 2] = bytes((b[s7], SPEAR_HOLD_FRAME & 0xFF))
+
+
+PJ_HEAD = 0x4D74                  # BLA.CO: Blade's $34 header (table slot $D0, 41 steps, then its end op)
+# fighter -> (wind-up steps dropped, steps kept up to): his projectile's script on MK's timing (measured
+# 2026-12-19 against MK CD, the press to the projectile leaving his hand and to a jump's start). Blade's
+# cast let it go 5-7 frames after MK's (frame 25-28 from the button, MK's 20-24): the steps dropped are
+# a pose shown twice or one MK shows a frame or two (CAST_POSES; the release, step 10, is untouched).
+# After the throw Blade's recovery (steps 29-40: 24 frames of his stance) held him ~30 frames longer than
+# MK's fighters (88 frames to a jump's start, MK's 52-61); the held throw pose ends where MK's does.
+PJ_CAST = {'liukang': ((3, 6), 27), 'subzero': ((4, 8), 27), 'johnny': ((4, 8), 26),
+           'raiden': ((4, 7), 29), 'sonya': ((1, 3, 6), 27), 'kano': ((2, 5), 27)}
+
+
+def pj_cast_end(b, key):
+    """His projectile's cast (Blade's $34) on MK's timing (PJ_CAST). In place, on a module after
+    recovery_still. (The spears keep Blade's: spear_recovery_hold. The release is EC's frame 42:2E,
+    emit_proj; EC's own $122 still lets one projectile fly at a time.)"""
+    W = lambda o: int.from_bytes(b[o:o + 2], 'big')
+    drop, keep = PJ_CAST[key]
+    assert W(PJ_HEAD) == 0xD0 and W(PJ_HEAD + 2) == 40, b[PJ_HEAD:PJ_HEAD + 4].hex()
+    assert PJ_RECOVERY[0] == PJ_HEAD + 20 + 12 * 29 and all(d < 10 for d in drop) and keep <= 41
+    step = lambda i: bytes(b[PJ_HEAD + 20 + 12 * i:PJ_HEAD + 32 + 12 * i])
+    steps = [step(i) for i in range(keep) if i not in drop]
+    # (The header's count stays: EC finds each script of a module from the one before it, by that count -
+    # a smaller one lost the dash and every script after it. The move ends after pj_cast_steps(key) steps:
+    # emit_proj sets $C4, as r_teleport does. The steps after those stay Blade's, never reached.)
+    b[PJ_HEAD + 20:PJ_HEAD + 20 + 12 * len(steps)] = b''.join(steps)
+
+
+def pj_cast_steps(key):
+    """$C4 for his cast (PJ_CAST): EC ends a move after $C4 + 1 steps (the header's count: 40 of 41)."""
+    drop, keep = PJ_CAST[key]
+    return keep - len(drop) - 1
 
 
 def recovery_still(co):

@@ -20,6 +20,8 @@ re-saves build/states/menu.state. In parallel where it can be (--jobs). Among th
     90 s of Kano jumping in at the CPU's Reptile never freezes (tools/checks/soakcheck.py); his versus
     portrait, Sub-Zero's turned green, not Shang's (tools/checks/versuscheck.py)
   - MK's jumps: straight up as long in the air as MK's, forward / back as before (tools/checks/jumpcheck.py)
+  - MK fighters' specials on MK's timing: projectiles out and the thrower free as MK's, one at a time;
+    Scorpion's teleport punch, Johnny's shadow kick (tools/checks/specialtimecheck.py)
   - Z blocks: standing and crouching, as MK's Block (tools/checks/blockcheck.py)
   - Sub-Zero's ice blast freezes, a blocked one doesn't (tools/checks/icecheck.py)
   - MK fighters' back + B is the roundhouse and back + A the sweep; the CPU's play unchanged (tools/checks/backkickcheck.py)
@@ -182,6 +184,7 @@ def main():
             ('Reptile fight soak (no freeze)', PY + [T('soakcheck.py')]),
             ("Reptile's versus portrait", PY + [T('versuscheck.py')]),
             ("MK's jumps (straight up as long as MK's)", PY + [T('jumpcheck.py')]),
+            ("MK's specials on MK's timing", PY + [T('specialtimecheck.py')]),
             ('round ends: Kano KOs Kano (round 2)', PY + [T('roundendcheck.py'), '--p2', '18']),
             ('round ends: Kano KOs Sonya (round 2)', PY + [T('roundendcheck.py'), '--p2', '16'])]
     for side in (0, 1):

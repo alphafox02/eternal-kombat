@@ -79,6 +79,10 @@ KNOCKDOWN_ACTIONS = ('roundhouse',)   # MK's roundhouse knocks him off his feet,
 KNOCKDOWN_REACTION = 0x3F             #  staggered. Hit data: high byte the damage, low byte the victim's
                                       #  reaction (EC: $06 the stagger; $3F, the sweep's: knocked back and down -
                                       #  $1C staggered 34 frames first, $40/$41 only a hit)
+# ticks off a move's last step: measured (a whiff, then forward held, both games: tools notes 2026-12-18)
+# the uppercut freed 4-7 frames after MK's (Scorpion 30 frames, MK 23): its steps' rounding and
+# HIT_TICKS add ~3 frames, EC's end of a move ~4; standing moves within ~2 of MK's as they are
+TAIL_TRIM = {'uppercut': 2}
 HIT_TICKS = 2                 # the strike step lasts at least this (MK's roundhouse shows full reach 2 frames)
 # Damage (the hit data's high byte; its reaction byte stays Blade's): MK CD's own, in its shape - measured
 # on Scorpion vs Sub-Zero (of MK's 119 health: punches 8, kicks 18, roundhouse 24, sweep 15, uppercut 29,
@@ -300,6 +304,10 @@ def build(co, mk_dir='mk_moves'):
             i = max(range(len(out)), key=lambda j: int.from_bytes(out[j][2:4], 'big'))
             t = int.from_bytes(out[i][2:4], 'big')
             out[i] = out[i][:2] + max(HIT_TICKS, t - EC_LAG_TICKS).to_bytes(2, 'big') + out[i][4:]
+        if action in TAIL_TRIM:
+            # (the last step: the uppercut's held follow-through, 12 frames in MK)
+            t = int.from_bytes(out[-1][2:4], 'big')
+            out[-1] = out[-1][:2] + max(1, t - TAIL_TRIM[action]).to_bytes(2, 'big') + out[-1][4:]
         hdr = hdr[:2] + (len(out) - 1).to_bytes(2, 'big') + hdr[4:]
         scripts[mid] = hdr + b''.join(out) + term
     return scripts, art
