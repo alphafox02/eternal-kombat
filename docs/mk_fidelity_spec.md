@@ -476,7 +476,7 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   2.55) with the launch that keeps the height (jump_flight_vy): 37-40 frames; MK's roll fitted to 20
   calls (JUMP_ROLL_CALLS). Distances (room behind him: the screen's edge stops a jump short in both
   games): forward ~3 px a frame and back ~120 px in both. Not done: a jump needs Up held at EC's read
-  (every 4 frames: a 1-3 frame tap can miss, MK's never does); MK's shadow under a jumper. Check: jumpcheck.py
+  (every other frame now - 2026-12-27: only a 1-frame tap can miss; MK misses some of those too); MK's shadow under a jumper. Check: jumpcheck.py
   (35-41 frames); a forward jump's frames beside MK's looked at enlarged (Kano).
 - **Raiden's attacks free as soon as MK's** (2026-12-18): measured per fighter, both games (a whiff, then
   forward held: the frame he walks 4 px, less a walk's own start): every fighter within ~2 frames of
@@ -513,8 +513,25 @@ Each with what MK does, and the check that holds it. Where there is no check yet
   the timeline was MK's capture from the first tap (8 frames before the button) and ended in MK's
   stance cycle - now the turn and knee a tick each, 5 px a frame, one stance pose. The rest within a
   few frames or quicker: the slide, flying kick, cannonball, square wave, torpedo, Raiden's teleport.
-  Left: the spear frees ~18 frames after MK's (97; ours 115: MK lets him act during the held pull pose).
   Check: specialtimecheck.py.
+- **Scorpion's spear and Johnny's shadow kick, 2026-12-27**: measured to a jump's start (Up held, the
+  height itself - the 2026-12-19 '97' was a script's misreading): a hit MK 103, ours 118; blocked MK 73,
+  ours 124; ducked MK 74, ours 188 (he held the throw till ROPE_FLY_MAX, ~34 frames after the rope left
+  the screen, then stood in the bare throw through the whole hold and yank). The rope left his hand 14
+  frames after the button (MK ~9): spear_windup_cut drops two of the wind-up's four pose-4 steps
+  (SPEAR_CUT; the steps move up, the header's count kept, SPEAR_STEPS with them); sr_drive sets the
+  move's end at the release (SPEAR_END: after the pull pose's hold - MK lets him act there); a block ends
+  SPEAR_MISS_STEPS after the bare throw shows; a rope gone off the screen ($122 clear twice, not latched
+  on - sr_hit runs for that too) ends the hold and the move SPEAR_LOST_STEPS on (sr_lost). Now: it
+  connects at 22 (MK 20), free at 105 / 77 / 76. (His spear poses look black: MK's art, side-on.)
+  Johnny's shadow kick hit with Blade's dash's record ($1C, reaction $3E), which has no MK poses: an MK
+  victim floated off upright 32 px over the floor, sliding ~190 px to the screen's edge, and fell there
+  ~40 frames later (MK: flung back, down 21 frames after the hit, ~85 px). Its own record now
+  (SHADOW_RECORD 47, reaction $1C: patches.shadow_kick_fall): the knockdown at once, in his poses, as every
+  MK knockdown (~140 px). Not done: quick Up taps (only a 1-frame tap can miss - EC reads Up every other
+  frame; MK misses some too); Liu Kang's flying kick's sink before landing (MK's kick drops ~30 px over
+  its last ~12 frames: EC holds a fighter on the floor line each tick - it would mean a truly airborne
+  kick, changing what it hits). Check: specialtimecheck.py.
 
 Still open from these reports:
 - Blast's Vendetta, switched off on MK losers (VENDETTA_WINNERS): allowed in RAM (vendettacheck.py 14

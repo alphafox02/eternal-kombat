@@ -1445,6 +1445,7 @@ def mk_code(ec, sources):
             co[o:o + 4] = bytes.fromhex(new)
         mkinputs.spear_timeline(co)                         # MK's timeline (mk_fidelity_spec 6)
         mkinputs.spear_recovery_hold(co)                    # MK's hold after the yank
+        mkinputs.spear_windup_cut(co)                       # MK's wind-up (the steps move up: last)
     if SPEC.key in ('raiden', 'reptile'):
         # Move $31 uses our teleport script (Reptile's: his ice blast) but still runs Blade's
         # move task. Skip its original projectile spawn and resume at the normal recovery.
@@ -3471,6 +3472,24 @@ def mk_punch_grunt(ec, sources):
                 ec.patch_file('PLYR.CO', rec(table, to), bytes(r), expect=old)
     print(f'        records {sorted(c for cs in mkscripts.GRUNT_RECORDS.values() for c in cs)}: '
           f'grunt ${GRUNT:X}, Sonya ${girl:X}')
+
+
+@patch('shadow-kick-fall', "Johnny's shadow kick knocks down as MK's: the victim falls in his knockdown poses at once "
+                           "(on Blade's dash's reaction he floated off upright and fell at the screen's edge)")
+def shadow_kick_fall(ec, sources):
+    """mkinputs.SHADOW_RECORD: a copy of Blade's dash's records (attack and blocked, SHADOW_SRC_RECORD) with
+    the attack's reaction (+4) EC's knockdown, SHADOW_REACTION. Its n is free (mk_punch_grunt's list)."""
+    import mkinputs, mkscripts
+    to, src = mkinputs.SHADOW_RECORD, mkinputs.SHADOW_SRC_RECORD
+    assert 0 < to <= RECORD_COUNT and to not in [c for cs in mkscripts.GRUNT_RECORDS.values() for c in cs]
+    plyr = ec.read_file('PLYR.CO')
+    rec = lambda table, n: table - 0x14000 + 16 * (n - 1)
+    for table in (ATTACK_RECORDS, BLOCK_RECORDS):
+        r = bytearray(plyr[rec(table, src):rec(table, src) + 16])
+        if table == ATTACK_RECORDS:
+            assert r[4] == 0x3E, r.hex()
+            r[4] = mkinputs.SHADOW_REACTION
+        ec.patch_file('PLYR.CO', rec(table, to), bytes(r), expect=plyr[rec(table, to):rec(table, to) + 16])
 
 
 SELECT_BLINK = ((0xCEEE, 0xE000, 0xA000), (0xCF24, 0xA000, 0xE000),   # GAME.CO: the OPTIONS / EXIT blink tasks

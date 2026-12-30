@@ -13,7 +13,12 @@ start from the stance. Each MK figure within a few frames:
     within 3 of MK's (one at a time stays EC's: no cast starts while $122 is set - and a projectile that
     misses is off the screen before he can throw again);
   - Scorpion's teleport punch from far back: the hit by frame 22;
-  - Johnny's shadow kick: free within 4 of MK's 49, moving by frame 9 (MK 5).
+  - Johnny's shadow kick: free within 4 of MK's 49, moving by frame 9 (MK 5); and the one it hits falls in
+    his knockdown at once (2026-12-27: on Blade's dash's reaction $3E she floated off upright and fell at
+    the screen's edge; mkinputs.SHADOW_RECORD) - never in $3E;
+  - Scorpion's spear (2026-12-27; MK CD from the button to a jump's start, Up held: a hit 103, blocked 73,
+    ducked 74 - ours were 118, 124 and 188: mkinputs.SPEAR_CUT, SPEAR_END, SPEAR_MISS_STEPS, sr_lost): it
+    connects by frame 23 (MK 20, ours 26 then) and he jumps by MK's frame + 6 in all three.
 
     specialtimecheck.py [--disc CUE]     (run after play.py test)
 """
@@ -43,6 +48,8 @@ CASTS = {'liukang': ('fireball', taps('FF', 'y'), 21, 54), 'raiden': ('lightning
          'kano': ('knife', ([('z', 12), ('z+B', 6), ('z', 3)], [('z+F', 6)]), 24, 56),
          'sonya': ('rings', ([('y', 5), ('', 4), ('B', 5), ('', 4)], [('y', 5)]), 21, 53)}
 TELEPORT = taps('DB', 'x')
+SPEAR = taps('BB', 'x')
+SPEAR_FREE = {'hit': 103, 'blocked': 73, 'ducked': 74}   # MK CD: the press to his jump's start (Up held)
 SHADOWKICK = taps('BF', 'a')
 
 
@@ -103,6 +110,20 @@ def main():
                 if f is None or abs(f - mk_free) > 3:
                     bad.append(f'{who}: free after the {name} at {f}, MK {mk_free}')
             elif who == 'scorpion':
+                for case, held in (('hit', set()), ('blocked', {fwd}), ('ducked', {'down'})):
+                    c.restore(snap)                  # (Shadow blocks holding away: his forward is her away)
+                    c.buttons[1] = held
+                    tr = run(c, SPEAR, fwd, back, 200, up=True)
+                    c.buttons[1] = set()
+                    jump = next((i + 1 for i, t in enumerate(tr) if t[0] > 8), None)
+                    hit = next((i + 1 for i, t in enumerate(tr) if t[3] < tr[0][3]), None)
+                    print(f'scorpion spear, {case}: Shadow hit at {hit}, his jump at {jump} (MK {SPEAR_FREE[case]})')
+                    if case == 'hit' and (hit is None or hit > 23):
+                        bad.append(f'scorpion: the spear hit at {hit} (MK 20)')
+                    if case != 'hit' and hit is not None:
+                        bad.append(f'scorpion: the spear {case} hit at {hit}')
+                    if jump is None or jump > SPEAR_FREE[case] + 6:
+                        bad.append(f'scorpion: his jump after the spear ({case}) at {jump}, MK {SPEAR_FREE[case]}')
                 c.restore(snap)
                 c.buttons[0] = {back}; c.run(40); c.buttons[0] = set(); c.run(20)
                 tr = run(c, TELEPORT, fwd, back, 60)
@@ -115,6 +136,19 @@ def main():
                 c.buttons[0] = {back}; c.run(40); c.buttons[0] = set(); c.run(20)
                 far = c.snapshot()
                 f, tr = free(c, far, SHADOWKICK, fwd, back)
+                c.restore(snap)                      # (from the start: from far back it falls short)
+                states = []
+                lead, final = SHADOWKICK
+                for k, n in lead:
+                    c.buttons[0] = keys(k, fwd, back); c.run(n)
+                for k, n in final + [('', 60)]:
+                    for _ in range(n):
+                        c.buttons[0] = keys(k, fwd, back); c.run(1)
+                        states.append(W(c.prg_ram(), P2 + 0xBE) & 0x7FFF)
+                c.buttons[0] = set()
+                print(f'johnny shadow kick: her states {sorted(set(states))} (knockdown $1C, never $3E)')
+                if 0x3E in states or 0x1C not in states:
+                    bad.append(f'johnny: the shadow kick\'s victim in states {sorted(set(states))}: not knocked down at once')
                 f = f - j0 if f and j0 else None
                 moved = next((i + 1 for i, t in enumerate(tr) if abs(t[1] - tr[0][1]) >= 3), None)
                 print(f'johnny shadow kick: moving at {moved} (MK 5), free at {f} (MK 49)')

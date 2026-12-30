@@ -610,8 +610,21 @@ def emit_spear_phase(a, pfx):
     a.bccw(0x60, f'{pfx}out')
 
 
-SPEAR_STEPS = 0x26614 - 0x21800   # BLA.CO: the spear script's steps after the strike (the rope's hold,
-SPEAR_NSTEPS = 17                 #  the yank: 42:30 x2, 42:30 42:31 42:30 40:5E 40:5F 42:32-35...)
+SPEAR_CUT = (0, 1)                # wind-up steps dropped (spear_windup_cut): the rest move up
+SPEAR_STEPS = 0x26614 - 0x21800 - 12 * len(SPEAR_CUT)   # BLA.CO: the spear script's steps after the strike
+SPEAR_NSTEPS = 17                 #  (the rope's hold, the yank: 42:30 x2, 42:30 42:31 42:30 40:5E 40:5F 42:32-35...)
+# The spear's end on MK's timing (measured 2026-12-27 against MK CD from the button to a jump's start,
+# Up held, at the start distance): a hit MK 103, ours 118; blocked MK 73, ours 124; ducked (a miss) MK 74,
+# ours 188 - he stood in the bare throw through the whole hold and yank. MK's Scorpion is free as the
+# yank's pull pose is held (it shows on, unpressed, to ~110). The move's steps allowed ($C4: EC ends it
+# after $C4 + 1): SPEAR_END from the release (sr_drive) - the hold of the pull pose (spear_recovery_hold)
+# its last; a block ends SPEAR_MISS_STEPS steps after his bare throw shows (emit_spear_miss's), a miss
+# SPEAR_LOST_STEPS after the rope is off the screen
+SPEAR_END = 40 - len(SPEAR_CUT) - 5
+SPEAR_MISS_STEPS = 8
+SPEAR_LOST_STEPS = 2              # ... and a rope that flew off the screen ($122 gone, no hit) ends his throw's hold
+                                  #  at once and the move this many steps on (sr_lost: he held the throw to
+                                  #  ROPE_FLY_MAX, ~34 frames more)
 
 
 def emit_spear_miss(a, p, bare=None):
@@ -647,8 +660,8 @@ def emit_spear_miss(a, p, bare=None):
     a.w(0x0440, 0x001A)                  # subi.w #$1A,d0
     a.w(0x0C40, 0x0003)                  # cmpi.w #3,d0
     a.bcc(0x63, p + 'h')                 # bls: reeling - a hit
-    a.w(0x14BC, 0x0002)                  # move.b #2,(a2)      missed: steps rewritten
-    a.w(0x548A)                          # addq.l #2,a2
+    a.w(0x14BC, 0x0002)                  # move.b #2,(a2)      missed: steps rewritten (and the move over
+    a.w(0x548A)                          # addq.l #2,a2         soon: emit_spear_rope's sr_hold)
     a.w(0x7400 | (SPEAR_NSTEPS - 1))     # moveq #16,d2
     a.label(p + 'm')
     a.w(0x34EB, 0x0004)                  # move.w 4(a3),(a2)+
@@ -747,7 +760,7 @@ def speared_frames():
     return b''.join(w.to_bytes(2, 'big') for w in t)
 
 
-def emit_spear_rope(a, sheet):
+def emit_spear_rope(a, sheet, bare=None):
     """sr_drive (bsr'd every call of his input task, a1 = the thrower; saves what it uses): MK's
     spear (mkspear.py). On his release frame (42:2E) the rope - an object on its own raw sheet -
     is thrown from START px in front of him and flies SPEED px a run (every other frame); his
@@ -788,6 +801,7 @@ def emit_spear_rope(a, sheet):
     a.w(0x0C69, fr(0x422E), 0x001A)      # cmpi.w #release,$1A(a1)
     a.bccw(0x66, 'sr_x')
     a.w(0x357C, 0x0001, 0x000E)          # move.w #1,14(a2)
+    a.w(0x337C, SPEAR_END, 0x00C4)       # move.w #end,$C4(a1)  his move's end, as MK's (SPEAR_END)
     a.w(0x426A, 0x0010)                  # clr.w 16(a2)        where it catches him: not yet
     a.w(0x48E7, 0xFFFE)                  # movem.l d0-d7/a0-a6,-(sp)
     a.w(0x2A49)                          # movea.l a1,a5        (the spawn takes its owner in a5)
@@ -832,6 +846,16 @@ def emit_spear_rope(a, sheet):
     a.label('sr_none')
     a.w(0x4CDF, 0x7FFF)                  # movem.l (sp)+,d0-d7/a0-a6
     a.label('sr_hold')                   # flying: his throw held on its release frame
+    # missed or blocked: emit_spear_miss turned the steps after it to the bare throw (bare) - the move
+    # over SPEAR_MISS_STEPS steps on, as MK's (in his block there's no room). Once: 14(a2) 2
+    a.w(0x0C6A, 0x0002, 0x000E)          # cmpi.w #2,14(a2)
+    a.bcc(0x67, 'sr_hm')
+    a.w(0x0C69, fr(bare or spear_bare_slot()), 0x001A)   # cmpi.w #bare,$1A(a1)
+    a.bcc(0x66, 'sr_hm')
+    a.w(0x357C, 0x0002, 0x000E)          # move.w #2,14(a2)
+    a.w(0x3369, 0x00C2, 0x00C4)          # move.w $C2(a1),$C4(a1)
+    a.w(0x0669, SPEAR_MISS_STEPS, 0x00C4)   # addi.w #n,$C4(a1)
+    a.label('sr_hm')
     a.w(0x0C6A, 0x0001, 0x0004)          # cmpi.w #1,4(a2)
     a.bcc(0x66, 'sr_h2')
     a.w(0x0C69, fr(0x422E), 0x001A)      # cmpi.w #release,$1A(a1)
@@ -846,13 +870,24 @@ def emit_spear_rope(a, sheet):
     a.w(0x526A, 0x0008)                  # addq.w #1,8(a2)      calls held
     a.w(0x0C6A, ROPE_FLY_MAX, 0x0008)
     a.bcc(0x62, 'sr_lost')               # bhi
+    a.w(0x0C6A, 0x0003, 0x0008)          # cmpi.w #3,8(a2)      (its task makes it EC's projectile
+    a.bcc(0x63, 'sr_fl')                 # bls                   a call or two after the spawn)
+    a.w(0x4AA9, 0x0122)                  # tst.l $122(a1)       still EC's projectile? (off the screen EC
+    a.bcc(0x66, 'sr_fl')                 #  clears it - and calls sr_hit, as for a hit, but no task is left to
+    a.w(0x08EA, 0x0007, 0x0009)          # bset #7,9(a2)         put it on him; a hit's task does by the next
+    a.label('sr_fl')                     #  call, its 8(a2) the when) seen once: the next call's count is past
+                                         #  ROPE_FLY_MAX - lost, his throw over soon (sr_lost)
     a.w(0x2069, 0x0088)                  # movea.l $88(a1),a0
     a.w(0x2050)                          # movea.l (a0),a0      his move task
     a.w(0x317C, 0x0002, 0x0026)          # move.w #2,$26(a0)    this step's ticks
     a.bccw(0x60, 'sr_x')
-    a.label('sr_lost')                   # no rope: his throw goes on (a miss)
+    a.label('sr_lost')                   # no rope: his throw goes on (a miss) - and soon ends (SPEAR_LOST_STEPS)
     a.w(0x4292)                          # clr.l (a2)
     a.w(0x426A, 0x0004)                  # clr.w 4(a2)
+    a.w(0x357C, 0x0002, 0x000E)          # move.w #2,14(a2)     (once: sr_hold's bare throw check)
+    a.w(0x3369, 0x00C2, 0x00C4)          # move.w $C2(a1),$C4(a1)
+    assert 1 <= SPEAR_LOST_STEPS <= 8
+    a.w(0x5069 | (SPEAR_LOST_STEPS & 7) << 9, 0x00C4)   # addq.w #n,$C4(a1)
     a.bccw(0x60, 'sr_x')
     # on him: MK pins him where he stands, bleeding, until the yank brings him in. EC's projectile hit
     # (ROPE_STATE) lets a fighter go ~26 frames after it (his move task: +$3A the hit script's step's
@@ -3339,6 +3374,14 @@ SHADOW_STEPS = ((1, 1, 0x4116, 0x0002, False), (2, 1, 0x4117, 0x0002, False),
                 (29, 2, 0x4327, 0, False), (32, 1, 0x4326, 0, False), (34, 2, 0x4134, 0, False),
                 (35, 2, 0x4161, 0, False))
 SHADOW_SPEED = 5              # px a frame flying (11 ticks: ~90 px, as MK's; Blade's dash 10 for 8 ticks, ~160)
+# Its hit: Blade's dash's (damage $0C, attack record $1C) on a copy of the record (patches.shadow_kick_fall)
+# whose reaction is EC's knockdown ($1C) - the dash's $3E has no MK poses: hit, an MK fighter floated off
+# upright 32 px over the floor in a standing pose, sliding ~190 px to the screen's edge, and fell there
+# ~40 frames later (MK's: flung back, down and lying 21 frames after the hit, ~85 px). Now he falls in his
+# knockdown's poses at once, as from every MK knockdown (~140 px, down ~45 frames after the hit).
+SHADOW_RECORD = 47            # free (patches.mk_punch_grunt's list: no script or code names it)
+SHADOW_SRC_RECORD = 0x1C
+SHADOW_REACTION = 0x1C
 
 
 def shadow_plan(mk_dir):
@@ -3348,7 +3391,8 @@ def shadow_plan(mk_dir):
     head = 0x4F74                        # Blade's dash: table slot $D4, 7 steps
     assert co[head:head + 4] == bytes.fromhex('00d40006') and co[head + 4:head + 8] == bytes.fromhex('000a0000')
     hit = co[head + 20 + 12 * 4 + 10:head + 20 + 12 * 5]       # its 41:62 step's hit data
-    assert co[head + 20 + 12 * 4:head + 22 + 12 * 4] == b'\x41\x62' and hit != b'\0\0'
+    assert co[head + 20 + 12 * 4:head + 22 + 12 * 4] == b'\x41\x62' and hit[1] == SHADOW_SRC_RECORD
+    hit = hit[:1] + bytes([SHADOW_RECORD])                     # (its own record: SHADOW_RECORD)
     hdr = bytearray(co[head:head + 20])
     hdr[2:4] = (len(SHADOW_STEPS) - 1).to_bytes(2, 'big')
     hdr[4:8] = (SHADOW_SPEED << 16).to_bytes(4, 'big')
@@ -7662,7 +7706,7 @@ def emit_reptile_spear(a):
     if SCORPION_ID in ROPE_SHEETS:       # MK's spear: its rope flies (mkspear.py) - its code in his .PL's
         assert GEN_TAIL.get('off') is not None   #  tail, position-free (his block is full)
         r = Asm(0)
-        emit_spear_rope(r, ROPE_SHEETS[SCORPION_ID][0])
+        emit_spear_rope(r, ROPE_SHEETS[SCORPION_ID][0], patches.REPTILE.spear_bare)
         tail = bytearray(GEN_TAIL['data'])
         tail += bytes(len(tail) % 2)
         at = len(tail) + r.labels['sr_drive']
@@ -8827,7 +8871,21 @@ def spear_recovery_hold(b):
         b[o:o + 2] = bytes((b[s7], SPEAR_HOLD_FRAME & 0xFF))
 
 
-PJ_HEAD = 0x4D74                  # BLA.CO: Blade's $34 header (table slot $D0, 41 steps, then its end op)
+PJ_HEAD = 0x4D74                  # BLA.CO: Blade's $34 header (table slot $D0, 41 steps, then the next script's header)
+
+
+def spear_windup_cut(b):
+    """The spear's wind-up on MK's timing (after spear_timeline and spear_recovery_hold): SPEAR_CUT's steps
+    dropped, the rest moved up in place (the header's count kept - EC finds the scripts after it by
+    that count; the move ends at SPEAR_END, set at the release). Its seven steps a tick each showed MK's
+    poses 4 4 4 5 5 6 6 (scorpion_full SPEAR_POSES): the rope out 14 frames after the button, MK's 9-10
+    (its poses 4, 5, 6 three frames each); now 10. In place, on a module."""
+    W = lambda o: int.from_bytes(b[o:o + 2], 'big')
+    assert W(PJ_HEAD) == 0xD0 and W(PJ_HEAD + 2) == 40, b[PJ_HEAD:PJ_HEAD + 4].hex()
+    assert SPEAR_STEP0 - 0x21800 == PJ_HEAD + 20 and b[PJ_HEAD + 20 + 12 * 7 + 1] == 0x2E   # (step 7: the release)
+    step = lambda i: bytes(b[PJ_HEAD + 20 + 12 * i:PJ_HEAD + 32 + 12 * i])
+    steps = [step(i) for i in range(41) if i not in SPEAR_CUT]
+    b[PJ_HEAD + 20:PJ_HEAD + 20 + 12 * len(steps)] = b''.join(steps)
 # fighter -> (wind-up steps dropped, steps kept up to): his projectile's script on MK's timing (measured
 # 2026-12-19 against MK CD, the press to the projectile leaving his hand and to a jump's start). Blade's
 # cast let it go 5-7 frames after MK's (frame 25-28 from the button, MK's 20-24): the steps dropped are
@@ -8909,6 +8967,7 @@ def spear_script(blaco):
     pj_tail_still(b)                     # (after the spear he too walked on: 40:64-40:6D are MK's walk)
     spear_recovery_hold(b)
     dizzy_hold(b)
+    spear_windup_cut(b)                  # (last: the steps move up)
     o = CLOSE_JAB_HIT2 - 0x21800
     assert b[o:o + 4] == bytes.fromhex('02060301') and int.from_bytes(b[o + 4:o + 6], 'big') in (0x4220, fr(0x4220)), b[o:o + 6].hex()
     b[o:o + 4] = bytes.fromhex('00060000')
